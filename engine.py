@@ -613,8 +613,10 @@ class Engine(QObject):
             if path and self.store.get("history"):
                 self._touch_recent(path, self._resume_ms, max(0, self.mp.get_length()))
             if self.mix:
-                # список дорожек появляется чуть позже события Playing
-                QTimer.singleShot(500, self._auto_mix)
+                # Список дорожек появляется позже события Playing, а с медленного диска — через
+                # секунды. Пробуем несколько раз; _auto_mix ничего не делает, если уже смешивает.
+                for ms in (500, 1500, 3000, 6000):
+                    QTimer.singleShot(ms, self._auto_mix)
             self.currentChanged.emit()
 
     def _on_end(self):
