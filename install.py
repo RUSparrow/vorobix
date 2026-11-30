@@ -27,7 +27,7 @@ ICO = HERE / "assets" / "vlc-modern.ico"
 APP_EXE = "VLCModern.Player"          # ключ в HKCU\Software\Classes\Applications
 PROGID = "VLCModern.Media"
 NAME = "VLC Modern"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VLCModern"
 
 if not FROZEN:

@@ -82,6 +82,12 @@ ICONS = {
     "trash": '<path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 13h9l1-13"/>',
     "shuffle": '<path d="M4 7h3.5c4.5 0 4.5 10 9 10H20M17.5 14.5L20 17l-2.5 2.5"/><path d="M4 17h3.5c1.3 0 2.2-.8 2.9-2M13.6 9c.7-1.2 1.6-2 2.9-2H20M17.5 4.5L20 7l-2.5 2.5"/>',
     "repeat": '<path d="M17 3l3 3-3 3"/><path d="M4 11V9.5C4 7.6 5.6 6 7.5 6H20"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v1.5c0 1.9-1.6 3.5-3.5 3.5H4"/>',
+    "repeat-one": '<path d="M17 3l3 3-3 3"/><path d="M4 11V9.5C4 7.6 5.6 6 7.5 6H20"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v1.5c0 1.9-1.6 3.5-3.5 3.5H4"/><path d="M11 10.5l1.3-.9v4.8" stroke-width="1.6"/>',
+    # перемотка назад на 10 с и вперёд на 30 с, как в «Медиаплеере» Windows
+    "skip-back": f'<path d="M5.2 9.2A7.8 7.8 0 1 1 4.6 14"/><path d="M4.4 4.8v4.6H9"/>'
+                 f'<text x="13" y="15.6" font-family="Segoe UI" font-size="8.4" font-weight="700" text-anchor="middle" {F}>10</text>',
+    "skip-fwd": f'<path d="M18.8 9.2A7.8 7.8 0 1 0 19.4 14"/><path d="M19.6 4.8v4.6H15"/>'
+                f'<text x="11" y="15.6" font-family="Segoe UI" font-size="8.4" font-weight="700" text-anchor="middle" {F}>30</text>',
     "home": '<path d="M4 10.5L12 4l8 6.5V19c0 .6-.4 1-1 1H5c-.6 0-1-.4-1-1z"/><path d="M10 20v-5.5h4V20"/>',
     "sliders": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     "brush": '<path d="M14.5 4.5l5 5-7.5 7.5-5-5z"/><path d="M7 12c-2 0-3 1.5-3 3.5 0 1.5-.5 2.5-1 3 2.5.5 6 0 6.5-3.5"/>',

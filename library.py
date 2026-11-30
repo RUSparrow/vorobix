@@ -1,6 +1,7 @@
 """Боковая библиотека и главный экран."""
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, QStandardPaths, Qt, Signal
@@ -558,10 +559,15 @@ class HomePage(QWidget):
     openFolder = Signal()
     openStream = Signal()
     playPath = Signal(str)
+    _checked = Signal()
 
     def __init__(self, store):
         super().__init__()
         self.store = store
+        # Есть ли файл на диске — проверяем в фоне: спящий внешний диск может «просыпаться» секундами.
+        self._exists = {}
+        self._checking = False
+        self._checked.connect(self.refresh)
         self.setAcceptDrops(False)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -633,8 +639,18 @@ class HomePage(QWidget):
             w = self.grid.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        recs = [r for r in self.store.recent() if not is_url(r.get("path", "")) and os.path.exists(r.get("path", ""))]
-        recs = recs[:8]
+        recs = [r for r in self.store.recent() if not is_url(r.get("path", ""))]
+        unknown = [r["path"] for r in recs if r["path"] not in self._exists]
+        if unknown and not self._checking:
+            self._checking = True
+
+            def check(paths=unknown):
+                for pth in paths:
+                    self._exists[pth] = os.path.exists(pth)
+                self._checking = False
+                self._checked.emit()
+            threading.Thread(target=check, daemon=True).start()
+        recs = [r for r in recs if self._exists.get(r["path"])][:8]
         self.cont_head.setVisible(bool(recs))
         cols = max(1, (self.width() - 96 + 18) // (236 + 18))
         self._cols = cols

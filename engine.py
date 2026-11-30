@@ -80,6 +80,7 @@ class Store:
         "sub_scale": 100, "sub_autodetect": True, "seek_step": 10, "show_library": True,
         "hide_library_on_play": True, "volume": 80, "muted": False,
         "mix_audio": False,   # играть все аудиодорожки файла одновременно
+        "fit_window": True,   # подгонять окно под форму видео
     }
 
     def __init__(self):

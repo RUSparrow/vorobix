@@ -21,6 +21,7 @@ from pathlib import Path
 NAME = "VLC Modern"
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / NAME
 EXE = TARGET / f"{NAME}.exe"
+PLUGIN_MTIME = 1735689600   # та же константа в build.py (дата плагинов в кэше VLC)
 
 BG, PANEL, TEXT, MUTED, ACCENT, ACCENT_HI, TRACK = (
     "#0e0e0e", "#1a1a1a", "#f2f2f2", "#9a9a9a", "#ff8800", "#ffa133", "#2a2a2a")
@@ -87,6 +88,11 @@ def do_install(progress, desktop=True):
             done += info.file_size
             if i % 25 == 0:
                 progress(0.92 * done / total, "Копирование файлов…")
+    # Даты плагинов — как при сборке кэша plugins.dat, иначе VLC грузит их все при каждом запуске.
+    plugins = TARGET / "vlc" / "plugins"
+    for f in plugins.rglob("*"):
+        if f.is_file() and f.name != "plugins.dat":
+            os.utime(f, (PLUGIN_MTIME, PLUGIN_MTIME))
     progress(0.94, "Регистрация в Windows…")
     args = [str(EXE), "--register"] + ([] if desktop else ["--no-desktop"])
     r = subprocess.run(args, cwd=str(TARGET), env=clean_env(), timeout=120)

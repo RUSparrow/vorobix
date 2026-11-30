@@ -61,10 +61,12 @@ class IconButton(QAbstractButton):
 
 
 class PlayButton(QAbstractButton):
-    def __init__(self, parent=None):
+    """Круглая кнопка «играть/пауза» в центре панели."""
+
+    def __init__(self, parent=None, size=44):
         super().__init__(parent)
         self.playing = False
-        self.setFixedSize(42, 26)
+        self.setFixedSize(size, size)
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover)
         self.setFocusPolicy(Qt.NoFocus)
@@ -78,11 +80,14 @@ class PlayButton(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(2, 2, -2, -2)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(T.ACCENT_HI if self.underMouse() else T.ACCENT))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 6, 6)
-        pm = T.icon_pixmap("pause" if self.playing else "play", T.ON_ACCENT, 14, self.devicePixelRatioF())
-        p.drawPixmap(QPointF((self.width() - 14) / 2, (self.height() - 14) / 2), pm)
+        p.drawEllipse(r)
+        isz = round(self.width() * 0.4)
+        pm = T.icon_pixmap("pause" if self.playing else "play", T.ON_ACCENT, isz, self.devicePixelRatioF())
+        dx = 0 if self.playing else 1.5   # треугольник визуально по центру
+        p.drawPixmap(QPointF((self.width() - isz) / 2 + dx, (self.height() - isz) / 2), pm)
 
 
 class SeekBar(QWidget):
@@ -283,14 +288,14 @@ class OptionRow(QAbstractButton):
         self.setCheckable(True)
         self.setChecked(checked)
         self._icon = icon
-        self.setFixedHeight(30)
+        self.setFixedHeight(34)
         self.setMinimumWidth(220)
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover)
         self.setFocusPolicy(Qt.NoFocus)
 
     def sizeHint(self):
-        return QSize(max(220, self.fontMetrics().horizontalAdvance(self.text()) + 50), 30)
+        return QSize(max(220, self.fontMetrics().horizontalAdvance(self.text()) + 50), 34)
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -300,12 +305,19 @@ class OptionRow(QAbstractButton):
             p.setBrush(QColor(255, 255, 255, 14))
             p.drawRoundedRect(QRectF(self.rect()), 6, 6)
         dpr = self.devicePixelRatioF()
+        on = self.isChecked() and not self._icon
+        if on:   # выбранный пункт — подсветка и оранжевая полоска слева, как в «Медиаплеере»
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255, 18))
+            p.drawRoundedRect(QRectF(self.rect()), 6, 6)
+            p.setBrush(QColor(T.ACCENT))
+            p.drawRoundedRect(QRectF(0, 8, 3, self.height() - 16), 1.5, 1.5)
+        x = 12
         if self._icon:
             p.drawPixmap(QPointF(9, 7), T.icon_pixmap(self._icon, T.ACCENT, 16, dpr))
-        elif self.isChecked():
-            p.drawPixmap(QPointF(9, 7), T.icon_pixmap("check", T.ACCENT, 16, dpr, 2.2))
-        p.setPen(QColor(T.TEXT if self.isChecked() or self.underMouse() else T.TEXT2))
-        r = self.rect().adjusted(34, 0, -8, 0)
+            x = 34
+        p.setPen(QColor(T.TEXT if on or self.underMouse() else T.TEXT2))
+        r = self.rect().adjusted(x, 0, -8, 0)
         txt = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, r.width())
         p.drawText(r, Qt.AlignVCenter | Qt.AlignLeft, txt)
 

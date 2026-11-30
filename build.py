@@ -26,6 +26,7 @@ VLC_DIR = Path(os.environ.get("VLC_DIR", r"C:\Program Files\VideoLAN\VLC"))
 
 # Плагины VLC, которые встроенному плееру не нужны: собственный интерфейс VLC (Qt5, скины) и т. п.
 SKIP_PLUGINS = {"gui", "control", "visualization"}
+PLUGIN_MTIME = 1735689600   # 2025-01-01 — та же константа в setup.py
 
 
 def run(*args):
@@ -68,7 +69,13 @@ def main():
     shutil.copytree(VLC_DIR / "plugins", dst / "plugins",
                     ignore=lambda d, names: [n for n in names if Path(d) == VLC_DIR / "plugins" and n in SKIP_PLUGINS])
     # Кэш плагинов из установленного VLC перечисляет и выкинутые папки — пересобираем его.
+    # VLC сверяет в кэше дату каждого плагина. Распаковка меняет даты, поэтому и здесь, и в
+    # установщике ставим всем плагинам одну и ту же. Иначе кэш не подходит, и VLC при
+    # каждом запуске грузит все ~350 плагинов: первый старт после установки шёл больше 10 секунд.
     (dst / "plugins" / "plugins.dat").unlink(missing_ok=True)
+    for p in (dst / "plugins").rglob("*"):
+        if p.is_file():
+            os.utime(p, (PLUGIN_MTIME, PLUGIN_MTIME))
     if (VLC_DIR / "vlc-cache-gen.exe").exists():
         run(VLC_DIR / "vlc-cache-gen.exe", dst / "plugins")
 
