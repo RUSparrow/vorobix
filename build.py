@@ -72,6 +72,10 @@ def main():
     if (VLC_DIR / "vlc-cache-gen.exe").exists():
         run(VLC_DIR / "vlc-cache-gen.exe", dst / "plugins")
 
+    # Лицензии — рядом с программой
+    for f in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
+        shutil.copy2(ROOT / f, APP / f)
+
     print("4/4 Установщик", flush=True)
     payload = BUILD / "payload.zip"
     with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
