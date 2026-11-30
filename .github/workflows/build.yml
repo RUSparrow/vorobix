@@ -70,6 +70,8 @@ jobs:
           for v in ("wide", "vertical"):
               d = json.load(open(f"selftest-linux-{v}.json"))
               ok &= d["state"] == "State.Playing" and bool(d["has_vout"]) and d["time_ms_after"] > d["time_ms"]
+              if v == "wide":   # «Все дорожки вместе»: вторая дорожка играет
+                  ok &= d["companions_playing"] == ["State.Playing"]
           sys.exit(0 if ok else 1)
           EOF
       - uses: actions/upload-artifact@v4
@@ -128,11 +130,21 @@ jobs:
           done
           python - <<'EOF'
           import glob, json, sys
+          import ctypes
+          # У виртуальных Mac на GitHub нет ускоренного OpenGL, без него VLC не создаёт видеовывод.
+          # Там проверяем воспроизведение и звук, а картинку — только если OpenGL есть.
+          cgl = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/OpenGL.framework/OpenGL")
+          arr = (ctypes.c_int * 2)(73, 0)
+          pix, n = ctypes.c_void_p(), ctypes.c_int()
+          accel = cgl.CGLChoosePixelFormat(arr, ctypes.byref(pix), ctypes.byref(n)) == 0 and n.value > 0
+          print("accelerated OpenGL:", accel)
           files = glob.glob("selftest-macos-*.json")
           ok = len(files) == 2
           for f in files:
               d = json.load(open(f))
-              ok &= d["state"] == "State.Playing" and bool(d["has_vout"]) and d["time_ms_after"] > d["time_ms"]
+              video_ok = bool(d["has_vout"]) or not accel
+              mix_ok = "wide" not in f or d["companions_playing"] == ["State.Playing"]
+              ok &= d["state"] == "State.Playing" and video_ok and mix_ok and d["time_ms_after"] > d["time_ms"]
           sys.exit(0 if ok else 1)
           EOF
       - uses: actions/upload-artifact@v4
