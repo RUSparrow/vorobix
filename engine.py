@@ -1,4 +1,5 @@
 """Обёртка над libVLC: очередь, история, продолжение с места остановки."""
+import collections
 import hashlib
 import json
 import os
@@ -78,6 +79,7 @@ class Store:
         "resume": True, "history": True, "hw_decoding": True, "autoplay_next": True,
         "sub_scale": 100, "sub_autodetect": True, "seek_step": 10, "show_library": True,
         "hide_library_on_play": True, "volume": 80, "muted": False,
+        "mix_audio": False,   # играть все аудиодорожки файла одновременно
     }
 
     def __init__(self):
@@ -172,6 +174,15 @@ class Engine(QObject):
         self._thumbs.timeout.connect(self._thumb_tick)
         self._thumbs.start()
 
+        # Несколько аудиодорожек сразу. libVLC 3 играет одну дорожку на проигрыватель,
+        # поэтому каждую дополнительную играет свой проигрыватель того же файла без видео,
+        # синхронизированный с основным. Сам файл не меняется.
+        self.mix = store.get("mix_audio")
+        self.audio_device = ""
+        self._comps: list[dict] = []          # {"mp": MediaPlayer, "tid": id дорожки}
+        self._sync = QTimer(self, interval=250)
+        self._sync.timeout.connect(self._sync_companions)
+
     # ── очередь ─────────────────────────────────────────────────────────
     def current(self):
         return self.queue[self.index] if 0 <= self.index < len(self.queue) else None
@@ -230,6 +241,7 @@ class Engine(QObject):
             return
         if self.current() is not None:
             self.save_progress()
+        self._stop_companions()
         self.index = i
         path = self.queue[i]
         media = self.inst.media_new(path) if is_url(path) else self.inst.media_new_path(path)
@@ -258,6 +270,7 @@ class Engine(QObject):
 
     def stop(self):
         self.save_progress()
+        self._stop_companions()
         self.mp.stop()
         self.stopped.emit()
 
@@ -283,19 +296,25 @@ class Engine(QObject):
             ln = self.mp.get_length()
             self.mp.set_time(int(max(0, min(t + ms, ln - 500 if ln > 0 else t + ms))))
 
+    def _players(self):
+        return [self.mp] + [c["mp"] for c in self._comps]
+
     def set_volume(self, v):
         self.volume = int(max(0, min(100, v)))
-        self.mp.audio_set_volume(self.volume)
+        for mp in self._players():
+            mp.audio_set_volume(self.volume)
         self.store.set("volume", self.volume)
 
     def set_muted(self, m):
         self.muted = bool(m)
-        self.mp.audio_set_mute(self.muted)
+        for mp in self._players():
+            mp.audio_set_mute(self.muted)
         self.store.set("muted", self.muted)
 
     def set_rate(self, r):
         self.rate = r
-        self.mp.set_rate(r)
+        for mp in self._players():
+            mp.set_rate(r)
 
     def eq_presets(self):
         n = vlc.libvlc_audio_equalizer_get_preset_count()
@@ -305,13 +324,163 @@ class Engine(QObject):
         self.eq_preset = idx
         if idx < 0:
             self._eq = None
-            self.mp.set_equalizer(None)
         else:
             self._eq = vlc.libvlc_audio_equalizer_new_from_preset(idx)
-            self.mp.set_equalizer(self._eq)
+        for mp in self._players():
+            mp.set_equalizer(self._eq)
 
     def audio_tracks(self):
         return [(i, _dec(n)) for i, n in (self.mp.audio_get_track_description() or [])]
+
+    def set_audio_device(self, dev):
+        self.audio_device = dev or ""
+        for mp in self._players():
+            mp.audio_output_device_set(None, dev)
+
+    # ── несколько аудиодорожек одновременно ─────────────────────────────
+    def real_audio_ids(self):
+        return [t for t, _ in self.audio_tracks() if t != -1]
+
+    def can_mix(self):
+        path = self.current()
+        return bool(path) and not is_url(path) and len(self.real_audio_ids()) >= 2
+
+    def active_audio(self):
+        """Дорожки, которые слышны сейчас."""
+        main = self.mp.audio_get_track()
+        ids = [main] if main != -1 else []
+        return ids + [c["tid"] for c in self._comps]
+
+    def set_mix(self, on):
+        """Переключатель «Все дорожки вместе». Запоминается для следующих файлов."""
+        self.mix = bool(on)
+        self.store.set("mix_audio", self.mix)
+        if self.mix and self.can_mix():
+            self.set_active_audio(self.real_audio_ids())
+        else:
+            self._stop_companions()
+
+    def toggle_audio(self, tid):
+        """Клик по дорожке: в режиме смешивания включает/выключает её, иначе — выбирает одну."""
+        if not self.mix or not self.can_mix():
+            self._stop_companions()
+            self.mp.audio_set_track(tid)
+            return
+        ids = self.active_audio()
+        ids = [t for t in ids if t != tid] if tid in ids else ids + [tid]
+        order = self.real_audio_ids()
+        self.set_active_audio(sorted(ids, key=lambda t: order.index(t) if t in order else 99))
+
+    def set_active_audio(self, ids):
+        ids = [t for t in ids if t != -1]
+        if not ids:
+            self._stop_companions()
+            self.mp.audio_set_track(-1)
+            return
+        if self.mp.audio_get_track() != ids[0]:
+            self.mp.audio_set_track(ids[0])
+        want = ids[1:]
+        for c in [c for c in self._comps if c["tid"] not in want]:
+            self._release_companion(c)
+        have = {c["tid"] for c in self._comps}
+        for tid in want:
+            if tid not in have:
+                self._start_companion(tid)
+        if self._comps:
+            self._sync.start()
+
+    def _start_companion(self, tid):
+        path = self.current()
+        if not path:
+            return
+        mp = self.inst.media_player_new()
+        media = self.inst.media_new_path(path)
+        t = max(0, self.mp.get_time())
+        for opt in (":no-video", ":no-spu", ":no-sub-autodetect-file", f":audio-track-id={tid}",
+                    f":start-time={t / 1000:.3f}"):
+            media.add_option(opt)
+        mp.set_media(media)
+        mp.audio_set_volume(self.volume)
+        mp.audio_set_mute(self.muted)
+        if self.audio_device:
+            mp.audio_output_device_set(None, self.audio_device)
+        if self._eq is not None:
+            mp.set_equalizer(self._eq)
+        mp.play()
+        if self.rate != 1.0:
+            mp.set_rate(self.rate)
+        self._comps.append({"mp": mp, "tid": tid, "media": media, "started": time.monotonic(),
+                            "drift": collections.deque(maxlen=9)})
+
+    def _release_companion(self, c):
+        self._comps.remove(c)
+        try:
+            c["mp"].stop()
+            c["mp"].release()
+        except Exception:
+            pass
+
+    def _stop_companions(self):
+        self._sync.stop()
+        for c in list(self._comps):
+            self._release_companion(c)
+
+    def _sync_companions(self):
+        """Держит дополнительные дорожки в такт с основной: пауза, перемотка, скорость, расхождение."""
+        if not self._comps:
+            self._sync.stop()
+            return
+        st = self.mp.get_state()
+        if st in (vlc.State.Ended, vlc.State.Stopped, vlc.State.Error, vlc.State.NothingSpecial):
+            self._stop_companions()
+            return
+        main_t = self.mp.get_time()
+        for c in self._comps:
+            mp = c["mp"]
+            cst = mp.get_state()
+            if cst in (vlc.State.Opening, vlc.State.Buffering, vlc.State.NothingSpecial):
+                continue
+            if cst in (vlc.State.Ended, vlc.State.Stopped, vlc.State.Error):
+                if st == vlc.State.Playing and main_t < self.mp.get_length() - 1000:
+                    mp.play()  # перемотали назад после конца — запускаем снова
+                continue
+            if st == vlc.State.Paused and cst == vlc.State.Playing:
+                mp.set_pause(1)
+            elif st == vlc.State.Playing and cst == vlc.State.Paused:
+                mp.set_pause(0)
+            if abs(mp.get_rate() - self.rate) > 0.01:
+                mp.set_rate(self.rate)
+            ct = mp.get_time()
+            if not c.get("aligned") and cst == vlc.State.Playing and main_t >= 0:
+                # пока дорожка открывалась, основное видео ушло вперёд — выравниваем один раз сразу
+                c["aligned"] = True
+                mp.set_time(main_t)
+                c["started"] = time.monotonic()
+                continue
+            if main_t < 0 or ct < 0 or time.monotonic() - c["started"] < 0.8:
+                continue
+            d = main_t - ct
+            if abs(d) > 1500:
+                # явная перемотка основного видео — догоняем сразу
+                mp.set_time(main_t)
+                c["started"] = time.monotonic()
+                c["drift"].clear()
+                continue
+            # get_time() в libVLC 3 обновляется рывками (шум ±300 мс), поэтому смотрим на медиану
+            # за ~2 с (шаг значений до 250 мс) и подстраиваем только при устойчивом расхождении
+            # больше 0.4 с — иначе звук щёлкал бы от лишних перемоток.
+            c["drift"].append(d)
+            if len(c["drift"]) == c["drift"].maxlen:
+                med = sorted(c["drift"])[len(c["drift"]) // 2]
+                if abs(med) > 400:
+                    mp.set_time(main_t)
+                    c["started"] = time.monotonic()
+                    c["drift"].clear()
+
+    def _auto_mix(self):
+        if self.mix and self.can_mix() and not self._comps:
+            self.set_active_audio(self.real_audio_ids())
+            self.osd("Все аудиодорожки вместе", 1600)
 
     def spu_tracks(self):
         return [(i, _dec(n)) for i, n in (self.mp.video_get_spu_description() or [])]
@@ -419,14 +588,23 @@ class Engine(QObject):
                 self.osd(f"Продолжено с {fmt_time(self._resume_ms)}", 2500)
             if path and self.store.get("history"):
                 self._touch_recent(path, self._resume_ms, max(0, self.mp.get_length()))
+            if self.mix:
+                # список дорожек появляется чуть позже события Playing
+                QTimer.singleShot(500, self._auto_mix)
             self.currentChanged.emit()
 
     def _on_end(self):
+        self._stop_companions()
         path = self.current()
-        if path and self.store.get("history"):
-            ln = self.mp.get_length()
+        ln = self.mp.get_length()
+        broken = bool(path) and 0 <= ln < 1500 and not is_url(path)
+        if broken:
+            # Например, оборванная запись: файл есть, но в нём меньше 1.5 с — сообщаем, а не молчим.
+            msg = f"Файл пустой или повреждён: {display_name(path)}"
+            QTimer.singleShot(0, lambda: self.error.emit(msg))
+        elif path and self.store.get("history"):
             self._touch_recent(path, 0, ln)
-        if self.repeat == 1 and path:
+        if self.repeat == 1 and path and not broken:
             self.play_index(self.index)
         elif self.store.get("autoplay_next") and self.index + 1 < len(self.queue):
             self.play_index(self.index + 1)

@@ -6,7 +6,7 @@ A modern-looking media player for Windows, powered by the VLC engine.
 
 ## Download / Скачать
 
-**[⬇ VLC-Modern-Setup-1.0.0.exe](https://github.com/RUSparrow/vlc-modern/releases/latest)**
+**[⬇ Download the installer / Скачать установщик](https://github.com/RUSparrow/vlc-modern/releases/latest)**
 
 Run it and click **Install**. That's it — nothing else is needed.
 

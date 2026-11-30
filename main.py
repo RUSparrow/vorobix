@@ -292,21 +292,28 @@ class TracksPopover(Popover):
         e = self.win.engine
         if k == 0:
             self.content.addWidget(section_label("Встроенные дорожки"))
-            cur = e.mp.audio_get_track()
+            active = e.active_audio()
             tracks = e.audio_tracks()
+            mixing = e.mix and e.can_mix()
             if not tracks:
                 self.content.addWidget(OptionRow("Нет дорожек"))
             for tid, name in tracks:
-                r = OptionRow("Отключить" if tid == -1 else name, tid == cur)
-                r.clicked.connect(lambda _=False, t=tid: (e.mp.audio_set_track(t), self.set_tab(0)))
+                if tid == -1:
+                    r = OptionRow("Отключить", not active)
+                    r.clicked.connect(lambda _=False: (e.set_active_audio([]), self.set_tab(0)))
+                else:
+                    r = OptionRow(name or f"Дорожка {tid}", tid in active)
+                    r.clicked.connect(lambda _=False, t=tid: (e.toggle_audio(t), self.set_tab(0)))
                 self.content.addWidget(r)
+            if e.can_mix():
+                self.content.addWidget(self._mix_row(mixing))
             self.content.addSpacing(4)
             self.content.addWidget(hline())
             self.content.addWidget(section_label("Устройство вывода"))
             cur_dev = e.current_audio_device()
             for dev, desc in e.audio_devices()[:8]:
                 r = OptionRow(desc or "По умолчанию", dev == cur_dev or (not cur_dev and not dev))
-                r.clicked.connect(lambda _=False, d=dev: (e.mp.audio_output_device_set(None, d), self.set_tab(0)))
+                r.clicked.connect(lambda _=False, d=dev: (e.set_audio_device(d), self.set_tab(0)))
                 self.content.addWidget(r)
         else:
             self.content.addWidget(section_label("Встроенные дорожки"))
@@ -338,6 +345,29 @@ class TracksPopover(Popover):
             w.setLayout(row)
             self.content.addWidget(w)
         self.adjustSize()
+
+    def _mix_row(self, on):
+        """«Все дорожки вместе»: например, голос и звук ПК из записи — только на время просмотра."""
+        e = self.win.engine
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        lay.setContentsMargins(8, 6, 6, 4)
+        lay.setSpacing(10)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        title = QLabel("Все дорожки вместе")
+        hint = QLabel("Отметьте галочками, какие слушать. Файл не меняется.")
+        hint.setObjectName("muted")
+        hint.setStyleSheet(f"color: {T.MUTED}; font-size: 11px;")
+        hint.setWordWrap(True)
+        text.addWidget(title)
+        text.addWidget(hint)
+        lay.addLayout(text, 1)
+        t = Toggle(on)
+        t.toggled.connect(lambda v: (e.set_mix(v), e.osd("Все аудиодорожки вместе" if v else "Одна аудиодорожка", 1200),
+                                     QTimer.singleShot(0, lambda: self.set_tab(0))))
+        lay.addWidget(t, 0, Qt.AlignVCenter)
+        return w
 
     def _shift(self, us):
         mp = self.win.engine.mp
@@ -986,7 +1016,9 @@ class MainWindow(QWidget):
             return
         cur = self.engine.mp.audio_get_track()
         nxt = ids[(ids.index(cur) + 1) % len(ids)] if cur in ids else ids[0]
-        self.engine.mp.audio_set_track(nxt)
+        if self.engine.mix:
+            self.engine.set_mix(False)   # клавиша B — перебор по одной дорожке
+        self.engine.set_active_audio([nxt])
         self.engine.osd(f"Аудио: {dict(tr).get(nxt, '')}", 1200)
 
     def show_tracks(self, anchor, tab):
@@ -1140,7 +1172,9 @@ class MainWindow(QWidget):
 
     def closeEvent(self, ev):
         self.engine.save_progress()
-        self.engine.mp.audio_set_mute(True)   # сам процесс завершится в main() сразу после выхода из цикла
+        self.engine._sync.stop()
+        for mp in self.engine._players():
+            mp.audio_set_mute(True)   # сам процесс завершится в main() сразу после выхода из цикла
         self.floating.close()
         super().closeEvent(ev)
 
@@ -1202,7 +1236,13 @@ def main():
     w.show()
     code = app.exec()
     # libVLC иногда подвисает при сборке мусора на выходе — завершаемся сразу.
-    sys.stdout.flush()
+    # (В собранной версии консоли нет и sys.stdout == None.)
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            try:
+                stream.flush()
+            except Exception:
+                pass
     os._exit(code)
 
 
