@@ -32,6 +32,12 @@ Things that were hard to find:
 - Linux needs QT_QPA_PLATFORM=xcb (libVLC renders only into X11 windows). macOS opens files via QFileOpenEvent.
 - VLCMODERN_SELFTEST=<path.json> plays the given file, writes a JSON report, a screenshot and a libVLC log, then exits.
   CI uses it.
+- macOS: libVLC lives in Contents/Resources/vlc (not Frameworks) so codesign --deep does not rewrite plugins and
+  break plugins.dat. GitHub's macOS runners have no accelerated OpenGL, so VLC cannot draw video there (CI checks
+  playback and audio only). Video on a real Mac has not been confirmed yet.
+- Companion audio players pick the track by index (:audio-track=N). ES ids differ between VLC builds.
+- Some old NVIDIA recordings (2021) really have one audio track as VLC sees them. Use the "Desktop 2023…" files to
+  test mixing.
 
 Build Windows: `.venv\Scripts\python.exe build.py` (set PYTHONIOENCODING=utf-8 when output is piped).
 Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-test JSON + screenshots).
