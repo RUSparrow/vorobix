@@ -1,60 +1,45 @@
 # VLC Modern
 
-Современный медиаплеер для Windows на движке VLC (libVLC 3) с интерфейсом на PySide6:
-тёмная тема с оранжевым акцентом, библиотека, «Продолжить просмотр», очередь, дорожки и субтитры,
-эквалайзер, снимки кадра, полноэкранный режим с плавающей панелью.
+A modern-looking media player for Windows, powered by the VLC engine.
 
-## Установка
+Современный медиаплеер для Windows на движке VLC.
 
-Запустите **`VLC Modern Setup.exe`** и нажмите «Установить». Больше ничего не нужно:
-Python и VLC уже внутри установщика.
+## Download / Скачать
 
-- Устанавливается в `%LOCALAPPDATA%\Programs\VLC Modern`, права администратора не нужны.
-- Создаёт ярлыки в меню «Пуск» и, по желанию, на рабочем столе.
-- Добавляет плеер в «Открыть с помощью» для видео, аудио и плейлистов, а для папок — пункт «Воспроизвести в VLC Modern».
-- Удаление: «Параметры → Приложения → Установленные приложения → VLC Modern → Удалить».
+**[⬇ VLC-Modern-Setup-1.0.0.exe](https://github.com/RUSparrow/vlc-modern/releases/latest)**
 
-Тихая установка: `"VLC Modern Setup.exe" /S` (без ярлыка на рабочем столе — `/S /NODESKTOP`).
+Run it and click **Install**. That's it — nothing else is needed.
 
-## Запуск из исходников
+Запустите и нажмите **«Установить»**. Больше ничего не нужно.
 
-Нужны Python 3.10+ и установленный VLC 3.x (64-бит).
+To uninstall: Settings → Apps → Installed apps → VLC Modern → Uninstall.
+
+Удалить: Параметры → Приложения → Установленные приложения → VLC Modern → Удалить.
+
+---
+
+<details>
+<summary>For developers / Для разработчиков</summary>
+
+Run from source (needs Python 3.10+ and VLC 3.x 64-bit) / Запуск из исходников:
 
 ```powershell
 .\VLC Modern.bat
 ```
 
-При первом запуске bat создаст `.venv` и поставит зависимости из `requirements.txt`.
-Папку с исходниками держите по короткому пути: из-за ограничения Windows на длину пути
-Qt не загружается, если путь к `.venv` слишком длинный.
-
-## Сборка установщика
+Build the installer / Сборка установщика:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe build.py
 ```
 
-Результат — `dist\VLC Modern Setup.exe`. Движок VLC (libvlc, плагины, lua-скрипты) берётся
-из установленного VLC (`C:\Program Files\VideoLAN\VLC` или путь из переменной `VLC_DIR`).
-После правок только в `setup.py` хватит `build.py --setup-only`.
+The result is `dist\VLC Modern Setup.exe`. / Результат — `dist\VLC Modern Setup.exe`.
 
-## Файлы
+</details>
 
-| Файл | Что внутри |
-|---|---|
-| `main.py` | главное окно, панели, горячие клавиши |
-| `engine.py` | обёртка над libVLC: очередь, история, продолжение просмотра |
-| `library.py` | библиотека, главный экран, карточки |
-| `widgets.py` | кнопки, ползунки, всплывающие панели |
-| `theme.py` | цвета, иконки, стили |
-| `install.py` | ярлыки, «Открыть с помощью», запись в «Установленных приложениях» |
-| `setup.py` | окно установщика |
-| `build.py` | сборка установщика |
+## License / Лицензия
 
-## Лицензия
+[GPL-3.0-or-later](LICENSE). Bundled components (VLC, Qt and others) and links to their source code are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Код VLC Modern — [GNU GPL v3 или новее](LICENSE).
-Установщик содержит VLC 3.0.24, Qt/PySide6 и другие компоненты под их собственными лицензиями:
-список, версии и ссылки на исходники — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-Исходный код VLC 3.0.24 (`vlc-3.0.24.tar.xz`) приложен к каждому выпуску.
+Встроенные компоненты (VLC, Qt и др.) и ссылки на их исходники — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
