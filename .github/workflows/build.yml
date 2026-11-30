@@ -104,8 +104,17 @@ jobs:
         run: |
           # VLC со своим окном (интерфейс macosx): если и он пишет «Failure to create CGL context»,
           # значит, у виртуальной машины GitHub просто нет OpenGL, а не ошибка VLC Modern.
-          ( /Applications/VLC.app/Contents/MacOS/VLC -vv --intf macosx --play-and-exit --stop-time=5               "$PWD/testmedia/wide.mp4" > vlc-ref.log 2>&1 & ); sleep 15; pkill -9 VLC || true
-          grep -iE "vout display|CGL|open gl|video output|caopengllayer" vlc-ref.log | head -20 || true
+          # Видеовывод VLC на macOS (caopengllayer) просит у системы ускоренный OpenGL (kCGLPFAAccelerated = 73).
+          python3 - <<'EOF'
+          import ctypes
+          cgl = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/OpenGL.framework/OpenGL")
+          for name, attrs in (("accelerated", [73, 0]), ("any", [0])):
+              arr = (ctypes.c_int * len(attrs))(*attrs)
+              pix, n = ctypes.c_void_p(), ctypes.c_int()
+              err = cgl.CGLChoosePixelFormat(arr, ctypes.byref(pix), ctypes.byref(n))
+              print(f"CGL {name} pixel format: error={err} formats={n.value}")
+          EOF
+          system_profiler SPDisplaysDataType | head -12
       - name: Self-test
         run: |
           APP="build/macos/dist/VLC Modern.app/Contents/MacOS/VLC Modern"
