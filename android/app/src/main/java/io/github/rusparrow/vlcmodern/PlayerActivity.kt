@@ -292,6 +292,14 @@ class PlayerActivity : ComponentActivity() {
                                 onValueChangeFinished = { e.seekTo((dragValue * len).toLong()); dragging = false },
                                 colors = SliderDefaults.colors(thumbColor = C.Accent, activeTrackColor = C.Accent,
                                     inactiveTrackColor = Color(0x55FFFFFF)),
+                                // тонкая полоса и круглый бегунок, как на компьютере
+                                thumb = { Box(Modifier.size(16.dp).background(C.Accent, CircleShape)) },
+                                track = { st ->
+                                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                                        .background(Color(0x55FFFFFF))) {
+                                        Box(Modifier.fillMaxWidth(st.value.coerceIn(0f, 1f)).height(4.dp).background(C.Accent))
+                                    }
+                                },
                                 modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                             )
                             Text(if (e.lengthMs > 0) fmtTime(e.lengthMs) else "--:--", color = C.Text2, fontSize = 12.sp)

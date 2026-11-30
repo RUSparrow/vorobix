@@ -9,6 +9,8 @@ adb install -r -g "$APK"
 adb shell mkdir -p /sdcard/Movies/Valorant
 adb push testmedia/wide.mp4 /sdcard/Movies/Valorant/wide.mp4
 adb push testmedia/vertical.mp4 /sdcard/Movies/Valorant/vertical.mp4
+# файлы, загруженные через adb, Android индексирует не сразу — просим проиндексировать
+adb shell content call --uri content://media --method scan_volume --arg external_primary || true
 sleep 8
 adb shell am start -W -n $PKG/.MainActivity
 sleep 8
