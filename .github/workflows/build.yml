@@ -98,6 +98,10 @@ jobs:
           python packaging/macos/build_app.py
       - uses: actions/download-artifact@v4
         with: { name: testmedia, path: testmedia }
+      - name: Reference check - does the original VLC show video on this runner?
+        continue-on-error: true
+        run: |
+          /Applications/VLC.app/Contents/MacOS/VLC --intf dummy -vv --play-and-exit --stop-time=4             "$PWD/testmedia/wide.mp4" 2>&1 | grep -iE "vout display|CGL|open gl|video output" | head -20 || true
       - name: Self-test
         run: |
           APP="build/macos/dist/VLC Modern.app/Contents/MacOS/VLC Modern"

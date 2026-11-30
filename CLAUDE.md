@@ -1,0 +1,51 @@
+# VLC Modern — notes for Claude
+
+A modern-looking media player on the VLC engine (libVLC). The owner writes in Russian; UI strings are Russian;
+release notes and README are bilingual (EN + RU) and simple ("download the installer, click Install").
+
+Repo: https://github.com/RUSparrow/vlc-modern (private for now). License GPL-3.0-or-later; bundled third-party
+components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches the VLC source tarball.
+
+## Desktop (Windows, Linux, macOS) — Python 3.12 + PySide6 + python-vlc
+
+| File | What |
+|---|---|
+| main.py | window, title bar, centered controls, "Subtitles and audio" popover, settings, selftest mode |
+| engine.py | libVLC wrapper: queue, history/resume, several audio tracks at once (companion players), bundled-VLC lookup |
+| library.py | side library panel and home page |
+| widgets.py, theme.py | drawn widgets, palette, SVG icons |
+| install.py | Windows registration (HKCU): shortcuts, Open with, Uninstall entry; also draws the icon |
+| setup.py | Windows one-click installer (tkinter), embeds payload.zip |
+| build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC -> dist\VLC Modern Setup.exe |
+| packaging/linux/build_appimage.py | AppImage with libVLC + plugins + deps from Ubuntu 22.04 |
+| packaging/macos/build_app.py | .app + .dmg with libVLC from VLC.app (brew cask) |
+
+Things that were hard to find:
+- VLC's plugins.dat checks each plugin's mtime. Unzipping changed mtimes, so VLC loaded all ~350 plugins on every
+  start (first start 12.5 s). build.py and setup.py set every plugin's mtime to PLUGIN_MTIME.
+- QApplication.setAttribute(AA_DontCreateNativeWidgetSiblings) is required. Without it the title bar becomes a native
+  window and Windows stops dragging the frameless window.
+- A FRAME margin around the layout keeps the resize edges outside the libVLC video window.
+- Windows exit uses TerminateProcess. os._exit unloaded libVLC DLLs while its threads ran and crashed.
+- libVLC plays one audio ES per player. "All tracks together" runs extra players with :no-video and
+  :audio-track-id=N, synced by median drift > 400 ms. Used for NVIDIA recordings (System sounds + Microphone).
+- Linux needs QT_QPA_PLATFORM=xcb (libVLC renders only into X11 windows). macOS opens files via QFileOpenEvent.
+- VLCMODERN_SELFTEST=<path.json> plays the given file, writes a JSON report, a screenshot and a libVLC log, then exits.
+  CI uses it.
+
+Build Windows: `.venv\Scripts\python.exe build.py` (set PYTHONIOENCODING=utf-8 when output is piped).
+Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-test JSON + screenshots).
+
+## Android — android/ (Kotlin, Jetpack Compose, org.videolan.android:libvlc-all)
+
+MainActivity (library from MediaStore, "Continue watching"), PlayerActivity (controls, tracks sheet, auto-rotate to
+the video's shape), PlayerEngine (libVLC + audio mixing), MediaRepo (MediaStore, history).
+CI: `android` workflow builds a debug APK and runs android/ci-selftest.sh in an emulator.
+Release APK is built locally and signed with the key in C:\Users\Sparrow\.android-build-tools\vlc-modern-signing
+(not in git). Copy its keystore.properties to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the
+JDK 21 in C:\Users\Sparrow\.android-build-tools.
+
+## Releases
+
+`gh release create vX.Y.Z` with the Windows installer, AppImage, macOS dmg(s), APK and vlc-3.0.24.tar.xz
+(copy it from an earlier release). Bump install.VERSION and android versionCode/versionName.

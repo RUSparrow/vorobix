@@ -3,8 +3,9 @@
 Нужны: brew install --cask vlc (из него берётся движок) и pip install -r requirements.txt pyinstaller pillow.
 
 1. PyInstaller собирает приложение (Python + Qt).
-2. В Contents/Frameworks/vlc кладутся libvlc, libvlccore и плагины из VLC.app (даты файлов
-   сохраняются — иначе кэш плагинов не подойдёт и запуск будет медленным).
+2. В Contents/Resources/vlc кладутся libvlc, libvlccore и плагины из VLC.app и строится кэш plugins.dat
+   (в VLC.app его нет — без кэша каждый запуск перебирает все плагины). В Resources, а не в Frameworks,
+   чтобы подпись приложения не переписывала плагины: иначе у них меняется дата и кэш перестаёт подходить.
 3. В Info.plist прописываются типы файлов — для «Открыть с помощью».
 4. Подпись без сертификата (ad-hoc) и упаковка в .dmg со ссылкой на «Программы».
 """
@@ -53,7 +54,7 @@ def main():
 
     print("2/4 Движок VLC", flush=True)
     src = VLC_APP / "Contents" / "MacOS"
-    dst = app / "Contents" / "Frameworks" / "vlc"
+    dst = app / "Contents" / "Resources" / "vlc"
     (dst / "lib").mkdir(parents=True)
     for f in (src / "lib").iterdir():
         if f.name.startswith(("libvlc.", "libvlccore.")):
@@ -62,6 +63,19 @@ def main():
     if (src / "share").exists():
         shutil.copytree(src / "share", dst / "share", symlinks=True)
     run("otool", "-L", dst / "lib" / "libvlc.dylib")
+    (dst / "plugins" / "plugins.dat").unlink(missing_ok=True)
+    core = str(dst / "lib" / "libvlccore.dylib")
+    code = "\n".join([
+        "import ctypes",
+        f"ctypes.CDLL({core!r}, mode=ctypes.RTLD_GLOBAL)",
+        "import vlc",
+        "i = vlc.Instance(['--reset-plugins-cache', '--quiet'])",
+        "print('libVLC', vlc.libvlc_get_version().decode(), 'instance', bool(i))",
+    ])
+    env = {**os.environ, "PYTHON_VLC_LIB_PATH": str(dst / "lib" / "libvlc.dylib"),
+           "PYTHON_VLC_MODULE_PATH": str(dst / "plugins"), "VLC_PLUGIN_PATH": str(dst / "plugins")}
+    run(sys.executable, "-c", code, env=env)
+    print("  plugins.dat:", (dst / "plugins" / "plugins.dat").exists(), flush=True)
 
     print("3/4 Info.plist", flush=True)
     plist_path = app / "Contents" / "Info.plist"
@@ -80,6 +94,7 @@ def main():
 
     print("4/4 Подпись и .dmg", flush=True)
     run("codesign", "--force", "--deep", "--sign", "-", app)
+    run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     arch = "arm64" if platform.machine() == "arm64" else "intel"
     stage = BUILD / "dmg"
     stage.mkdir()

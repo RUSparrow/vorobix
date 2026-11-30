@@ -416,7 +416,11 @@ class Engine(QObject):
         mp = self.inst.media_player_new()
         media = self.inst.media_new_path(path)
         t = max(0, self.mp.get_time())
-        for opt in (":no-video", ":no-spu", ":no-sub-autodetect-file", f":audio-track-id={tid}",
+        # Дорожку выбираем по порядковому номеру (:audio-track), а не по id: нумерация id в разных
+        # сборках VLC (3.0.16 в Ubuntu, 3.0.21 на macOS) не совпадает с той, что видит основной плеер.
+        ids = self.real_audio_ids()
+        sel = f":audio-track={ids.index(tid)}" if tid in ids else f":audio-track-id={tid}"
+        for opt in (":no-video", ":no-spu", ":no-sub-autodetect-file", sel,
                     f":start-time={t / 1000:.3f}"):
             media.add_option(opt)
         mp.set_media(media)
