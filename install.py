@@ -15,7 +15,11 @@ import os
 import struct
 import subprocess
 import sys
-import winreg
+
+try:
+    import winreg   # только Windows; иконку (make_icon) можно рисовать и на Linux/macOS
+except ImportError:
+    winreg = None
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)      # собранная версия (VLC Modern.exe)

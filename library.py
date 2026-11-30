@@ -1,6 +1,7 @@
 """Боковая библиотека и главный экран."""
 import os
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -35,9 +36,26 @@ def styled_menu(parent=None):
     return m
 
 
+REVEAL_TEXT = {"win32": "Показать в проводнике", "darwin": "Показать в Finder"}.get(sys.platform, "Открыть папку с файлом")
+
+
+def open_folder(path):
+    if sys.platform == "win32":
+        subprocess.Popen(["explorer", os.path.normpath(path)])
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
+
+
 def reveal_in_explorer(path):
     if path and not is_url(path) and os.path.exists(path):
-        subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", path])
+        else:
+            open_folder(os.path.dirname(path))
 
 
 _thumb_cache = {}
@@ -450,7 +468,7 @@ class LibraryPanel(QWidget):
                 m.addAction(T.qicon("trash"), "Удалить из истории", lambda: self.engine.forget(path))
         if not is_url(path or ""):
             m.addSeparator()
-            m.addAction(T.qicon("external"), "Показать в проводнике", lambda: reveal_in_explorer(path))
+            m.addAction(T.qicon("external"), REVEAL_TEXT, lambda: reveal_in_explorer(path))
         m.exec(self.list.viewport().mapToGlobal(pos))
 
     def _play_folder(self, folder, enqueue=False):
@@ -477,8 +495,8 @@ class LibraryPanel(QWidget):
         if sec in ("videos", "music"):
             m.addAction(T.qicon("folder"), "Выбрать папку раздела…", self._pick_root)
             m.addAction(T.qicon("play"), "Воспроизвести всё здесь", lambda: self._play_folder(self.cwd[sec]))
-            m.addAction(T.qicon("external"), "Открыть в проводнике",
-                        lambda: subprocess.Popen(["explorer", os.path.normpath(self.cwd[sec])]))
+            m.addAction(T.qicon("external"), "Открыть в проводнике" if sys.platform == "win32" else "Открыть папку",
+                        lambda: open_folder(self.cwd[sec]))
         elif sec == "queue":
             m.addAction(T.qicon("shuffle"), "Перемешать", self.engine.shuffle)
             m.addAction(T.qicon("trash"), "Очистить очередь", self.engine.clear)

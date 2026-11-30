@@ -2,10 +2,14 @@
 import ctypes
 import os
 import sys
-from ctypes import wintypes
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
+IS_WIN = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
+if IS_WIN:
+    from ctypes import wintypes
+
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QKeySequence, QPainter, QPalette, QShortcut
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
@@ -135,6 +139,23 @@ class TitleBar(QWidget):
 
     def is_drag_area(self, w):
         return w in (self, self.title, self.crumb, self.crumb_icon) or w is None
+
+    # На Windows шапку обрабатывает nativeEvent (WM_NCHITTEST); на Linux и macOS — средствами Qt.
+    def mousePressEvent(self, e):
+        if not IS_WIN and e.button() == Qt.LeftButton and self.is_drag_area(self.childAt(e.position().toPoint())):
+            if self.win._maxed:
+                self.win.toggle_maximize()
+            h = self.window().windowHandle()
+            if h is not None:
+                h.startSystemMove()
+            return
+        super().mousePressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if not IS_WIN and e.button() == Qt.LeftButton and self.is_drag_area(self.childAt(e.position().toPoint())):
+            self.win.toggle_maximize()
+            return
+        super().mouseDoubleClickEvent(e)
 
 
 # ── Нижняя панель ────────────────────────────────────────────────────────
@@ -662,7 +683,14 @@ class MainWindow(QWidget):
         self.osd = OsdWindow(self)
         self.engine.osdRequested.connect(self._show_osd)
 
-        self.engine.mp.set_hwnd(int(self.video.winId()))
+        wid = int(self.video.winId())
+        if IS_WIN:
+            self.engine.mp.set_hwnd(wid)
+        elif IS_MAC:
+            self.engine.mp.set_nsobject(wid)
+        else:
+            self.engine.mp.set_xwindow(wid)
+        self.setMouseTracking(True)
 
         self.tracks_pop = TracksPopover(self)
         self.play_pop = PlaybackPopover(self)
@@ -705,10 +733,42 @@ class MainWindow(QWidget):
 
         if files:
             QTimer.singleShot(100, lambda: self.open_paths(files))
+        if os.environ.get("VLCMODERN_SELFTEST"):
+            QTimer.singleShot(int(os.environ.get("VLCMODERN_SELFTEST_DELAY", "8000")), self._selftest)
+
+    # ── самопроверка для сборок на GitHub Actions (Linux/macOS) ──────────────
+    def _selftest(self):
+        e = self.engine
+        self._st = {"platform": sys.platform, "state": str(e.mp.get_state()), "has_vout": e.mp.has_vout(),
+                    "time_ms": e.mp.get_time(), "audio_tracks": e.audio_tracks(), "can_mix": e.can_mix(),
+                    "window": [self.width(), self.height()], "video_area": [self.stack.width(), self.stack.height()]}
+        try:
+            self._st["video_size"] = list(e.mp.video_get_size(0))
+        except Exception as ex:
+            self._st["video_size"] = str(ex)
+        if e.can_mix():
+            e.set_mix(True)
+        QTimer.singleShot(3000, self._selftest_done)
+
+    def _selftest_done(self):
+        import json
+        e = self.engine
+        out = os.environ["VLCMODERN_SELFTEST"]
+        self._st["mix_active"] = e.active_audio()
+        self._st["companions_playing"] = [str(c["mp"].get_state()) for c in e._comps]
+        self._st["time_ms_after"] = e.mp.get_time()
+        try:
+            QGuiApplication.primaryScreen().grabWindow(0).save(out + ".png")
+        except Exception as ex:
+            self._st["screenshot_error"] = str(ex)
+        Path(out).write_text(json.dumps(self._st, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.close()   # выход тем же путём, что и по кнопке «Закрыть»
 
     # ── оконная механика (рамка нарисована нами) ───────────────────────────
     def showEvent(self, e):
         super().showEvent(e)
+        if not IS_WIN:
+            return
         # кнопки свёртывания у безрамочного окна — чтобы клик по панели задач сворачивал его
         hwnd = int(self.winId())
         GWL_STYLE = -16
@@ -720,6 +780,36 @@ class MainWindow(QWidget):
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), 4)
         except Exception:
             pass
+
+    _EDGE_CURSOR = {}
+
+    def _qt_edges(self, ht):
+        E = Qt.Edge
+        return {HTLEFT: E.LeftEdge, HTRIGHT: E.RightEdge, HTTOP: E.TopEdge, HTBOTTOM: E.BottomEdge,
+                HTTOPLEFT: E.TopEdge | E.LeftEdge, HTTOPRIGHT: E.TopEdge | E.RightEdge,
+                HTBOTTOMLEFT: E.BottomEdge | E.LeftEdge, HTBOTTOMRIGHT: E.BottomEdge | E.RightEdge}[ht]
+
+    # Linux/macOS: края окна тянем через Qt (на Windows — WM_NCHITTEST ниже)
+    def mouseMoveEvent(self, e):
+        if not IS_WIN and not e.buttons():
+            ht = self.edge_at(e.globalPosition().toPoint())
+            shape = {HTLEFT: Qt.SizeHorCursor, HTRIGHT: Qt.SizeHorCursor, HTTOP: Qt.SizeVerCursor,
+                     HTBOTTOM: Qt.SizeVerCursor, HTTOPLEFT: Qt.SizeFDiagCursor, HTBOTTOMRIGHT: Qt.SizeFDiagCursor,
+                     HTTOPRIGHT: Qt.SizeBDiagCursor, HTBOTTOMLEFT: Qt.SizeBDiagCursor}.get(ht)
+            if shape is None:
+                self.unsetCursor()
+            else:
+                self.setCursor(shape)
+        super().mouseMoveEvent(e)
+
+    def mousePressEvent(self, e):
+        if not IS_WIN and e.button() == Qt.LeftButton:
+            ht = self.edge_at(e.globalPosition().toPoint())
+            h = self.windowHandle()
+            if ht and h is not None:
+                h.startSystemResize(self._qt_edges(ht))
+                return
+        super().mousePressEvent(e)
 
     def edge_at(self, gpos):
         if self._fs or self._maxed:
@@ -1288,6 +1378,51 @@ class MainWindow(QWidget):
         p.fillRect(self.rect(), QColor(T.SURFACE))   # рамка того же цвета, что шапка и панель
 
 
+class _FileOpenFilter(QObject):
+    """macOS: «Открыть с помощью» и перетаскивание на значок в Dock приходят событием FileOpen."""
+
+    def __init__(self, app, win):
+        super().__init__(app)
+        self.win = win
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.FileOpen:
+            path = ev.file() or ev.url().toString()
+            if path:
+                self.win.open_paths([path])
+                self.win.raise_()
+                self.win.activateWindow()
+            return True
+        return False
+
+
+def linux_integrate():
+    """AppImage: значок в меню приложений и пункт «Открыть с помощью» для видео и музыки."""
+    try:
+        import install
+        from engine import AUDIO_EXT, VIDEO_EXT  # noqa: F401
+        home = Path.home()
+        apps = home / ".local" / "share" / "applications"
+        icons = home / ".local" / "share" / "icons" / "hicolor" / "256x256" / "apps"
+        apps.mkdir(parents=True, exist_ok=True)
+        icons.mkdir(parents=True, exist_ok=True)
+        icon = icons / "vlc-modern.png"
+        if not icon.exists():
+            icon.write_bytes(install._png(256))
+        mimes = ("video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/x-flv;"
+                 "video/x-ms-wmv;video/mp2t;video/3gpp;video/ogg;audio/mpeg;audio/flac;audio/x-wav;audio/ogg;"
+                 "audio/mp4;audio/aac;audio/x-matroska;audio/opus;")
+        text = "\n".join([
+            "[Desktop Entry]", "Type=Application", "Name=VLC Modern", "Comment=Современный медиаплеер",
+            f"Exec=\"{os.environ['APPIMAGE']}\" %F", "Icon=vlc-modern", "Terminal=false",
+            "Categories=AudioVideo;Player;Video;", f"MimeType={mimes}", ""])
+        f = apps / "vlc-modern.desktop"
+        if not f.exists() or f.read_text(encoding="utf-8") != text:
+            f.write_text(text, encoding="utf-8")
+    except Exception:
+        pass
+
+
 def setup_command(app) -> int:
     """--register (вызывает установщик) и --uninstall («Удалить» в Параметрах Windows)."""
     import install
@@ -1322,10 +1457,14 @@ def setup_command(app) -> int:
 
 
 def main():
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VLCModern.Player")
-    except Exception:
-        pass
+    if IS_WIN:
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VLCModern.Player")
+        except Exception:
+            pass
+    elif not IS_MAC:
+        # libVLC рисует видео только в окно X11; в сеансе Wayland Qt пойдёт через XWayland.
+        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
     # Видео живёт в отдельном системном окне. Без этого флага Qt делает «родными» и соседние виджеты,
     # и шапка перестаёт отвечать Windows, что за неё можно тянуть окно.
     QApplication.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings)
@@ -1343,10 +1482,14 @@ def main():
     app.setPalette(pal)
     chevron = T.write_asset_icons(data_dir() / "assets")
     app.setStyleSheet(T.stylesheet(chevron))
-    if "--register" in sys.argv or "--uninstall" in sys.argv:
+    if IS_WIN and ("--register" in sys.argv or "--uninstall" in sys.argv):
         os._exit(setup_command(app))
+    if os.environ.get("APPIMAGE"):
+        linux_integrate()
     files = [a for a in sys.argv[1:] if not a.startswith("-")]
     w = MainWindow(files)
+    if IS_MAC:
+        app.installEventFilter(_FileOpenFilter(app, w))
     w.show()
     code = app.exec()
     # libVLC иногда подвисает при сборке мусора на выходе — завершаемся сразу.
@@ -1357,6 +1500,11 @@ def main():
                 stream.flush()
             except Exception:
                 pass
+    if IS_WIN:
+        # os._exit на Windows всё равно выгружает библиотеки (DLL_PROCESS_DETACH), пока потоки
+        # libVLC ещё работают, — отсюда падение при закрытии. TerminateProcess этого не делает.
+        k32 = ctypes.windll.kernel32
+        k32.TerminateProcess(ctypes.c_void_p(k32.GetCurrentProcess()), code)
     os._exit(code)
 
 

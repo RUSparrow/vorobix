@@ -14,15 +14,32 @@ from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, Signal
 
 
 def _use_bundled_vlc():
-    """В собранной версии движок VLC лежит рядом с программой (папка vlc\\)."""
+    """В собранной версии движок VLC лежит рядом с программой (папка vlc).
+
+    Windows: vlc/libvlc.dll рядом с exe. Linux (AppImage): vlc/lib/libvlc.so.5, пути к
+    зависимостям выставляет AppRun. macOS: VLC Modern.app/Contents/Frameworks/vlc/lib/libvlc.dylib.
+    """
     if not getattr(sys, "frozen", False):
         return
-    root = Path(sys.executable).resolve().parent / "vlc"
-    if (root / "libvlc.dll").exists():
-        os.add_dll_directory(str(root))
-        os.environ["PATH"] = str(root) + os.pathsep + os.environ.get("PATH", "")
-        os.environ["PYTHON_VLC_LIB_PATH"] = str(root / "libvlc.dll")
-        os.environ["PYTHON_VLC_MODULE_PATH"] = str(root / "plugins")
+    exe_dir = Path(sys.executable).resolve().parent
+    for root in (exe_dir / "vlc", exe_dir.parent / "Frameworks" / "vlc", exe_dir.parent / "Resources" / "vlc"):
+        if sys.platform == "win32" and (root / "libvlc.dll").exists():
+            os.add_dll_directory(str(root))
+            os.environ["PATH"] = str(root) + os.pathsep + os.environ.get("PATH", "")
+            os.environ["PYTHON_VLC_LIB_PATH"] = str(root / "libvlc.dll")
+            os.environ["PYTHON_VLC_MODULE_PATH"] = str(root / "plugins")
+            return
+        lib = root / "lib"
+        name = "libvlc.dylib" if sys.platform == "darwin" else "libvlc.so.5"
+        if (lib / name).exists():
+            import ctypes
+            core = "libvlccore.dylib" if sys.platform == "darwin" else "libvlccore.so.9"
+            if (lib / core).exists():   # ядро грузим заранее, чтобы libvlc нашла его без системных путей
+                ctypes.CDLL(str(lib / core), mode=ctypes.RTLD_GLOBAL)
+            os.environ["PYTHON_VLC_LIB_PATH"] = str(lib / name)
+            os.environ["PYTHON_VLC_MODULE_PATH"] = str(root / "plugins")
+            os.environ["VLC_PLUGIN_PATH"] = str(root / "plugins")
+            return
 
 
 _use_bundled_vlc()
