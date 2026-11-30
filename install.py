@@ -1,7 +1,11 @@
-"""Ярлык на рабочем столе и пункт «Открыть с помощью» для VLC Modern.
+"""Ярлыки, «Открыть с помощью» и запись в «Установленных приложениях» для VLC Modern.
 
-    .venv\\Scripts\\python.exe install.py              — установить (можно повторять после переноса папки)
-    .venv\\Scripts\\python.exe install.py --uninstall  — убрать ярлык и записи в реестре
+Из исходников:
+    .venv\\Scripts\\python.exe install.py              — зарегистрировать (можно повторять после переноса папки)
+    .venv\\Scripts\\python.exe install.py --uninstall  — убрать ярлыки и записи в реестре
+
+В собранной версии то же самое делают «VLC Modern.exe --register» и «VLC Modern.exe --uninstall»
+(их вызывают установщик и «Удалить» в Параметрах Windows).
 
 Всё пишется только для текущего пользователя (HKCU), права администратора не нужны.
 Привязки «по умолчанию» не меняются: плеер просто появляется в списке «Открыть с помощью».
@@ -14,15 +18,20 @@ import sys
 import winreg
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+FROZEN = getattr(sys, "frozen", False)      # собранная версия (VLC Modern.exe)
+HERE = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
 PYTHONW = HERE / ".venv" / "Scripts" / "pythonw.exe"
 MAIN = HERE / "main.py"
+EXE = HERE / "VLC Modern.exe"
 ICO = HERE / "assets" / "vlc-modern.ico"
 APP_EXE = "VLCModern.Player"          # ключ в HKCU\Software\Classes\Applications
 PROGID = "VLCModern.Media"
 NAME = "VLC Modern"
+VERSION = "1.0.0"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VLCModern"
 
-sys.path.insert(0, str(HERE))
+if not FROZEN:
+    sys.path.insert(0, str(HERE))
 from engine import VIDEO_EXT, AUDIO_EXT, PLAYLIST_EXT  # noqa: E402
 
 EXTS = sorted(VIDEO_EXT | AUDIO_EXT | PLAYLIST_EXT)
@@ -37,6 +46,10 @@ def desktop() -> Path:
 
 def shortcut_path() -> Path:
     return desktop() / f"{NAME}.lnk"
+
+
+def start_menu_path() -> Path:
+    return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
 
 
 # Логотип-конус (как в theme.ICONS["logo"]) в координатах 24x24.
@@ -103,9 +116,9 @@ def _png(size):
             + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 
 
-def make_icon():
+def make_icon(path: Path = ICO):
     entries = [(s, _png(s)) for s in (16, 24, 32, 48, 64, 128, 256)]
-    ICO.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     head = struct.pack("<HHH", 0, 1, len(entries))
     offset = 6 + 16 * len(entries)
     dirs, blobs = b"", b""
@@ -114,8 +127,9 @@ def make_icon():
         dirs += struct.pack("<BBBBHHII", s, s, 0, 0, 1, 32, len(png), offset)
         offset += len(png)
         blobs += png
-    ICO.write_bytes(head + dirs + blobs)
-    (ICO.parent / "vlc-modern-256.png").write_bytes(entries[-1][1])
+    path.write_bytes(head + dirs + blobs)
+    path.with_name(path.stem + "-256.png").write_bytes(entries[-1][1])
+    return path
 
 
 def set_value(root_path, name, value):
@@ -149,12 +163,42 @@ def notify_shell():
     ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)  # SHCNE_ASSOCCHANGED
 
 
-def install():
-    if not PYTHONW.exists():
-        sys.exit("Сначала запустите «VLC Modern.bat» один раз — он установит зависимости.")
-    make_icon()
-    cmd = f'"{PYTHONW}" "{MAIN}" "%1"'
-    icon = f'"{ICO}",0'
+def _launch_target():
+    """(программа, аргументы, иконка для реестра, файл иконки для ярлыка)."""
+    if FROZEN:
+        return EXE, "", f'"{EXE}",0', EXE
+    return PYTHONW, f'"{MAIN}"', f'"{ICO}",0', ICO
+
+
+def make_shortcut(lnk: Path):
+    target, args, _, icon = _launch_target()
+    lnk.parent.mkdir(parents=True, exist_ok=True)
+    ps = (
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
+        "$s.TargetPath=$env:TGT;$s.Arguments=$env:ARG;"
+        "$s.WorkingDirectory=$env:WD;$s.IconLocation=$env:ICO+',0';"
+        "$s.Description=$env:DESC;$s.Save()"
+    )
+    env = dict(os.environ, LNK=str(lnk), TGT=str(target), ARG=args, WD=str(HERE), ICO=str(icon),
+               DESC="Медиаплеер на движке VLC")
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                   env=env, check=True, creationflags=0x08000000)
+
+
+def folder_size_kb(folder: Path) -> int:
+    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) // 1024
+
+
+def install(desktop_shortcut=True):
+    if FROZEN:
+        if not EXE.exists():
+            sys.exit("Не найден VLC Modern.exe")
+    else:
+        if not PYTHONW.exists():
+            sys.exit("Сначала запустите «VLC Modern.bat» один раз — он установит зависимости.")
+        make_icon()
+    target, args, icon, _ = _launch_target()
+    cmd = " ".join(x for x in (f'"{target}"', args, '"%1"') if x)
 
     # ProgID: как открывать и какая иконка у файлов
     base = rf"{CLASSES}\{PROGID}"
@@ -181,32 +225,53 @@ def install():
     set_value(d, "Icon", icon)
     set_value(d + r"\command", "", cmd)
 
-    # Ярлык на рабочем столе
-    lnk = shortcut_path()
-    ps = (
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
-        "$s.TargetPath=$env:TGT;$s.Arguments='\"'+$env:ARG+'\"';"
-        "$s.WorkingDirectory=$env:WD;$s.IconLocation=$env:ICO+',0';"
-        "$s.Description='Медиаплеер на движке VLC';$s.Save()"
-    )
-    env = dict(os.environ, LNK=str(lnk), TGT=str(PYTHONW), ARG=str(MAIN), WD=str(HERE), ICO=str(ICO))
-    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                   env=env, check=True, creationflags=0x08000000)
+    # Ярлыки: меню «Пуск» всегда, рабочий стол — по желанию
+    make_shortcut(start_menu_path())
+    if desktop_shortcut:
+        make_shortcut(shortcut_path())
+    elif shortcut_path().exists():
+        shortcut_path().unlink()
+
+    # «Установленные приложения» в Параметрах Windows — только у собранной версии
+    if FROZEN:
+        set_value(UNINSTALL_KEY, "DisplayName", NAME)
+        set_value(UNINSTALL_KEY, "DisplayVersion", VERSION)
+        set_value(UNINSTALL_KEY, "Publisher", NAME)
+        set_value(UNINSTALL_KEY, "DisplayIcon", f"{EXE},0")
+        set_value(UNINSTALL_KEY, "InstallLocation", str(HERE))
+        set_value(UNINSTALL_KEY, "UninstallString", f'"{EXE}" --uninstall')
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_WRITE) as k:
+            winreg.SetValueEx(k, "EstimatedSize", 0, winreg.REG_DWORD, folder_size_kb(HERE))
+            winreg.SetValueEx(k, "NoModify", 0, winreg.REG_DWORD, 1)
+            winreg.SetValueEx(k, "NoRepair", 0, winreg.REG_DWORD, 1)
     notify_shell()
-    print(f"Готово: ярлык {lnk}, «Открыть с помощью» для {len(EXTS)} типов файлов.")
+    print(f"Готово: ярлыки и «Открыть с помощью» для {len(EXTS)} типов файлов.")
 
 
 def uninstall():
-    lnk = shortcut_path()
-    if lnk.exists():
-        lnk.unlink()
+    for lnk in (shortcut_path(), start_menu_path()):
+        if lnk.exists():
+            lnk.unlink()
     for ext in EXTS:
         delete_value(rf"{CLASSES}\{ext}\OpenWithProgids", PROGID)
     delete_tree(rf"{CLASSES}\{PROGID}")
     delete_tree(rf"{CLASSES}\Applications\{APP_EXE}")
     delete_tree(rf"{CLASSES}\Directory\shell\VLCModern.Play")
+    delete_tree(UNINSTALL_KEY)
     notify_shell()
-    print("Ярлык и записи «Открыть с помощью» удалены.")
+    print("Ярлыки и записи в реестре удалены.")
+
+
+def remove_folder_after_exit():
+    """Удаляет папку программы, когда этот процесс завершится (запущенный exe удалить нельзя)."""
+    script = (
+        f"$p=Get-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; if($p){{$p.WaitForExit(20000)}};"
+        "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:TARGET_DIR) } | Stop-Process -Force;"
+        "Start-Sleep -Milliseconds 700; Remove-Item -LiteralPath $env:TARGET_DIR -Recurse -Force"
+    )
+    subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
+                     env=dict(os.environ, TARGET_DIR=str(HERE)), cwd=os.environ.get("TEMP", "C:\\"),
+                     creationflags=0x08000000)  # CREATE_NO_WINDOW
 
 
 if __name__ == "__main__":

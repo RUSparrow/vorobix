@@ -4,13 +4,28 @@ import json
 import os
 import random
 import re
+import sys
 import threading
 import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, Signal
 
-import vlc
+
+def _use_bundled_vlc():
+    """В собранной версии движок VLC лежит рядом с программой (папка vlc\\)."""
+    if not getattr(sys, "frozen", False):
+        return
+    root = Path(sys.executable).resolve().parent / "vlc"
+    if (root / "libvlc.dll").exists():
+        os.add_dll_directory(str(root))
+        os.environ["PATH"] = str(root) + os.pathsep + os.environ.get("PATH", "")
+        os.environ["PYTHON_VLC_LIB_PATH"] = str(root / "libvlc.dll")
+        os.environ["PYTHON_VLC_MODULE_PATH"] = str(root / "plugins")
+
+
+_use_bundled_vlc()
+import vlc  # noqa: E402
 
 VIDEO_EXT = {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".mpg", ".mpeg", ".ts",
              ".m2ts", ".mts", ".3gp", ".ogv", ".vob", ".divx", ".rm", ".rmvb", ".asf", ".f4v"}

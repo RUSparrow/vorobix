@@ -1149,6 +1149,33 @@ class MainWindow(QWidget):
         p.fillRect(self.rect(), QColor(T.BG))
 
 
+def setup_command(app) -> int:
+    """--register (вызывает установщик) и --uninstall («Удалить» в Параметрах Windows)."""
+    import install
+    if "--register" in sys.argv:
+        install.install(desktop_shortcut="--no-desktop" not in sys.argv)
+        return 0
+    quiet = "--quiet" in sys.argv
+    if not quiet:
+        box = QMessageBox(QMessageBox.Question, "Удаление VLC Modern",
+                          "Удалить VLC Modern с этого компьютера?\n\n"
+                          "История просмотра и настройки сохранятся — на случай, если вы установите плеер снова.",
+                          QMessageBox.Yes | QMessageBox.No)
+        box.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
+        box.button(QMessageBox.Yes).setText("Удалить")
+        box.button(QMessageBox.No).setText("Отмена")
+        if box.exec() != QMessageBox.Yes:
+            return 1
+    install.uninstall()
+    if install.FROZEN:
+        install.remove_folder_after_exit()
+    if not quiet:
+        done = QMessageBox(QMessageBox.Information, "Удаление VLC Modern", "VLC Modern удалён.", QMessageBox.Ok)
+        done.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
+        done.exec()
+    return 0
+
+
 def main():
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VLCModern.Player")
@@ -1168,6 +1195,8 @@ def main():
     app.setPalette(pal)
     chevron = T.write_asset_icons(data_dir() / "assets")
     app.setStyleSheet(T.stylesheet(chevron))
+    if "--register" in sys.argv or "--uninstall" in sys.argv:
+        os._exit(setup_command(app))
     files = [a for a in sys.argv[1:] if not a.startswith("-")]
     w = MainWindow(files)
     w.show()
