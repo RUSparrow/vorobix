@@ -20,7 +20,8 @@ jobs:
           FF=$(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
           $FF -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=f=440 -f lavfi -i sine=f=660 -t 30 \
             -map 0 -map 1 -map 2 -c:v mpeg4 -q:v 4 -c:a aac \
-            -metadata:s:a:0 title="System sounds" -metadata:s:a:1 title="Microphone" wide.mp4
+            -metadata:s:a:0 title="System sounds" -metadata:s:a:1 title="Microphone" \
+            -disposition:a:0 default -disposition:a:1 default wide.mp4
           $FF -y -f lavfi -i testsrc2=size=720x1280:rate=30 -f lavfi -i sine=f=440 -t 30 \
             -c:v mpeg4 -q:v 4 -c:a aac vertical.mp4
       - uses: actions/upload-artifact@v4
@@ -38,6 +39,10 @@ jobs:
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --console=plain
       - uses: actions/download-artifact@v4
         with: { name: testmedia, path: testmedia }
+      - name: Free disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -50,6 +55,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          cores: 4
+          disk-size: 4096M
+          ram-size: 3072M
           script: bash android/ci-selftest.sh
       - name: Check report
         run: |

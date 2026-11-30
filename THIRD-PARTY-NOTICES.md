@@ -29,3 +29,15 @@
 
 Тексты лицензий VLC: `vlc\COPYING.txt` в папке установленной программы и `COPYING`, `COPYING.LIB`
 в архиве исходников.
+
+## Linux, macOS, Android
+
+| Сборка | Компонент | Лицензия | Исходный код |
+|---|---|---|---|
+| Linux AppImage | VLC / libVLC и плагины из пакетов Ubuntu 22.04 (vlc 3.0.16), а также библиотеки, от которых они зависят (FFmpeg, libass, x264 и др. — пакеты Ubuntu 22.04 без изменений) | LGPL-2.1+ / GPL-2.0+ и лицензии соответствующих пакетов | https://launchpad.net/ubuntu/jammy/+source/vlc и страницы исходных пакетов Ubuntu 22.04 (`apt-get source <пакет>`) |
+| Linux AppImage | AppImage runtime (appimagetool) | MIT | https://github.com/AppImage/appimagetool |
+| macOS .dmg | libVLC и плагины из официального VLC.app (VideoLAN) без изменений | LGPL-2.1+ / GPL-2.0+ | https://download.videolan.org/pub/videolan/vlc/ (версия указана в журнале сборки и в «О программе» VLC.app) |
+| Android .apk | libVLC для Android (`org.videolan.android:libvlc-all` 3.6.2) | LGPL-2.1+ | https://code.videolan.org/videolan/vlc-android |
+| Android .apk | Kotlin, Jetpack Compose, AndroidX | Apache-2.0 | https://github.com/JetBrains/kotlin, https://android.googlesource.com/platform/frameworks/support |
+
+Qt, PySide6, python-vlc, Python и PyInstaller в сборках для Linux и macOS — те же версии и лицензии, что указаны выше.

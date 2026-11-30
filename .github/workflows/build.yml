@@ -20,7 +20,8 @@ jobs:
           FF=$(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
           $FF -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=f=440 -f lavfi -i sine=f=660 -t 30 \
             -map 0 -map 1 -map 2 -c:v mpeg4 -q:v 4 -c:a aac \
-            -metadata:s:a:0 title="System sounds" -metadata:s:a:1 title="Microphone" wide.mp4
+            -metadata:s:a:0 title="System sounds" -metadata:s:a:1 title="Microphone" \
+            -disposition:a:0 default -disposition:a:1 default wide.mp4
           $FF -y -f lavfi -i testsrc2=size=720x1280:rate=30 -f lavfi -i sine=f=440 -t 30 \
             -c:v mpeg4 -q:v 4 -c:a aac vertical.mp4
       - uses: actions/upload-artifact@v4
@@ -101,7 +102,10 @@ jobs:
       - name: Reference check - does the original VLC show video on this runner?
         continue-on-error: true
         run: |
-          /Applications/VLC.app/Contents/MacOS/VLC --intf dummy -vv --play-and-exit --stop-time=4             "$PWD/testmedia/wide.mp4" 2>&1 | grep -iE "vout display|CGL|open gl|video output" | head -20 || true
+          # VLC со своим окном (интерфейс macosx): если и он пишет «Failure to create CGL context»,
+          # значит, у виртуальной машины GitHub просто нет OpenGL, а не ошибка VLC Modern.
+          ( /Applications/VLC.app/Contents/MacOS/VLC -vv --intf macosx --play-and-exit --stop-time=5               "$PWD/testmedia/wide.mp4" > vlc-ref.log 2>&1 & ); sleep 15; pkill -9 VLC || true
+          grep -iE "vout display|CGL|open gl|video output|caopengllayer" vlc-ref.log | head -20 || true
       - name: Self-test
         run: |
           APP="build/macos/dist/VLC Modern.app/Contents/MacOS/VLC Modern"

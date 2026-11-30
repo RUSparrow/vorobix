@@ -1,20 +1,25 @@
 # VLC Modern
 
-A modern-looking media player for Windows, powered by the VLC engine.
+A modern-looking media player powered by the VLC engine — for Windows, Linux, macOS and Android.
 
-Современный медиаплеер для Windows на движке VLC.
+Современный медиаплеер на движке VLC — для Windows, Linux, macOS и Android.
 
 ## Download / Скачать
 
-**[⬇ Download the installer / Скачать установщик](https://github.com/RUSparrow/vlc-modern/releases/latest)**
+**[⬇ Download / Скачать](https://github.com/RUSparrow/vlc-modern/releases/latest)** — pick the file for your system / выберите файл для своей системы:
 
-Run it and click **Install**. That's it — nothing else is needed.
+| System / Система | File / Файл | How to install / Как установить |
+|---|---|---|
+| Windows 10/11 | `VLC-Modern-Setup-….exe` | Run it and click **Install**. / Запустите и нажмите **«Установить»**. |
+| Linux (x86_64) | `VLC-Modern-x86_64.AppImage` | Make it executable and run: right-click → Properties → "Allow executing", or `chmod +x`. / Разрешите запуск (ПКМ → Свойства → «Разрешить запуск» или `chmod +x`) и откройте. |
+| macOS (Apple Silicon M1–M4) | `VLC-Modern-macOS-arm64.dmg` | Open, drag to Applications. First launch: right-click the app → **Open**. / Откройте, перетащите в «Программы». Первый запуск: ПКМ по приложению → **«Открыть»**. |
+| macOS (Intel) | `VLC-Modern-macOS-intel.dmg` | Same as above. / Так же, как выше. |
+| Android 8+ | `VLC-Modern-Android.apk` | Open the file on the phone and allow installing from this source. / Откройте файл на телефоне и разрешите установку из этого источника. |
 
-Запустите и нажмите **«Установить»**. Больше ничего не нужно.
+Nothing else is needed — the VLC engine is inside. / Больше ничего не нужно — движок VLC уже внутри.
 
-To uninstall: Settings → Apps → Installed apps → VLC Modern → Uninstall.
-
-Удалить: Параметры → Приложения → Установленные приложения → VLC Modern → Удалить.
+To uninstall on Windows: Settings → Apps → Installed apps → VLC Modern → Uninstall.
+Удалить в Windows: Параметры → Приложения → Установленные приложения → VLC Modern → Удалить.
 
 ---
 
@@ -27,14 +32,15 @@ Run from source (needs Python 3.10+ and VLC 3.x 64-bit) / Запуск из ис
 .\VLC Modern.bat
 ```
 
-Build the installer / Сборка установщика:
+Build the Windows installer / Сборка установщика Windows:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe build.py
 ```
 
-The result is `dist\VLC Modern Setup.exe`. / Результат — `dist\VLC Modern Setup.exe`.
+Linux AppImage and macOS .dmg are built by GitHub Actions (`.github/workflows/build.yml`), the Android app by
+`.github/workflows/android.yml` (source in `android/`). / Linux и macOS собираются в GitHub Actions, Android — в `android/`.
 
 </details>
 
