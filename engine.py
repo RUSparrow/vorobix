@@ -165,6 +165,8 @@ class Engine(QObject):
                 f"--sub-text-scale={store.get('sub_scale')}"]
         if not store.get("sub_autodetect"):
             args.append("--no-sub-autodetect-file")
+        if os.environ.get("VLCMODERN_SELFTEST"):   # журнал libVLC для проверки сборок
+            args += ["--verbose=2", "--file-logging", f"--logfile={os.environ['VLCMODERN_SELFTEST']}.vlc.log"]
         self.inst = vlc.Instance(args) or vlc.Instance(["--quiet"])
         self.mp = self.inst.media_player_new()
         self.mp.video_set_mouse_input(False)

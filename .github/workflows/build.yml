@@ -54,6 +54,9 @@ jobs:
               libxkbcommon-x11-0 libdbus-1-3 libglib2.0-0t64 libx11-6 libx11-xcb1 libxcb1 libxext6 libxrender1 \
               libasound2t64 libpulse0 libharfbuzz0b libdrm2 libwayland-client0 libxcb-xinerama0 libxcb-xkb1 \
               libxcb-randr0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-render0 libxcb-shm0 libxcb-glx0 > /dev/null
+            apt-get install -y -qq pulseaudio > /dev/null   # звуковая карта-заглушка: иначе нечего проверять в «Все дорожки вместе»
+            pulseaudio -D --exit-idle-time=-1 --system=false 2>/dev/null || true
+            pactl load-module module-null-sink sink_name=dummy 2>/dev/null || true
             export APPIMAGE_EXTRACT_AND_RUN=1
             for v in wide vertical; do
               VLCMODERN_SELFTEST=/w/selftest-linux-$v.json timeout 60 xvfb-run -a -s "-screen 0 1920x1080x24" \
@@ -81,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15-intel]
+        os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
