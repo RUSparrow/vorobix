@@ -47,9 +47,10 @@ Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-tes
 MainActivity (library from MediaStore, "Continue watching"), PlayerActivity (controls, tracks sheet, auto-rotate to
 the video's shape), PlayerEngine (libVLC + audio mixing), MediaRepo (MediaStore, history).
 CI: `android` workflow builds a debug APK and runs android/ci-selftest.sh in an emulator.
-Release APK is built locally and signed with the key in C:\Users\Sparrow\.android-build-tools\vlc-modern-signing
-(not in git). Copy its keystore.properties to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the
-JDK 21 in C:\Users\Sparrow\.android-build-tools.
+The same workflow builds the signed release APK (artifact `android-release-apk`, file VLC-Modern-Android.apk) with the
+key from GitHub secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD (alias vlcmodern). The original key is
+kept in C:\Users\Sparrow\.android-build-tools\vlc-modern-signing. To build locally, copy its keystore.properties
+to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the JDK 21 in C:\Users\Sparrow\.android-build-tools.
 
 ## Releases
 
