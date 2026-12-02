@@ -1,0 +1,210 @@
+// VLC Modern — прототип интерфейса на Slint. Палитра и иконки те же, что в theme.py.
+
+global Pal {
+    out property <color> bg: #0e0e0e;
+    out property <color> surface: #151515;
+    out property <color> text: #e8e8e8;
+    out property <color> text2: #bdbdbd;
+    out property <color> icon: #a9a9a9;
+    out property <color> accent: #ff8800;
+    out property <color> accent-hi: #ffa133;
+    out property <color> on-accent: #151515;
+}
+
+// Кнопка-иконка: path — SVG-путь в квадрате 24x24
+component IconBtn inherits Rectangle {
+    in property <string> path;
+    in property <bool> filled: true;
+    in property <string> label;   // число внутри (10 / 30)
+    in property <length> size: 36px;
+    in property <length> icon-size: 18px;
+    callback clicked;
+    width: size;
+    height: size;
+    border-radius: 6px;
+    background: ta.pressed ? #ffffff1e : ta.has-hover ? #ffffff10 : transparent;
+    Path {
+        width: icon-size;
+        height: icon-size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: path;
+        fill: filled ? (ta.has-hover ? Pal.text : Pal.icon) : transparent;
+        stroke: filled ? transparent : (ta.has-hover ? Pal.text : Pal.icon);
+        stroke-width: 1.8px;
+    }
+    if label != "": Text {
+        text: label;
+        font-size: 8.5px;
+        font-weight: 700;
+        color: ta.has-hover ? Pal.text : Pal.icon;
+        y: parent.height / 2 - 4px;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Тонкая полоса с круглым бегунком (перемотка и громкость)
+component Bar inherits Rectangle {
+    in-out property <float> value;
+    in property <color> fill: Pal.accent;
+    callback changed(float);
+    height: 22px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: ta.has-hover ? 6px : 4px;
+        border-radius: 3px;
+        background: #ffffff24;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.value, 0, 1);
+            border-radius: 3px;
+            background: root.fill;
+        }
+    }
+    Rectangle {
+        x: parent.width * clamp(root.value, 0, 1) - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: ta.has-hover || ta.pressed ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.fill;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.value = clamp(self.mouse-x / self.width, 0, 1);
+                root.changed(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.value = clamp(self.mouse-x / self.width, 0, 1);
+                root.changed(root.value);
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in property <string> window-title: "VLC Modern (Rust)";
+    title: window-title;
+    background: Pal.bg;
+    preferred-width: 1160px;
+    preferred-height: 760px;
+    min-width: 480px;
+    min-height: 360px;
+    default-font-family: "Segoe UI";
+
+    in property <string> cur-time: "00:00:00";
+    in property <string> total-time: "00:00:00";
+    in-out property <float> position;
+    in property <bool> playing;
+    in property <bool> has-media;
+    in-out property <float> volume: 0.8;
+    out property <length> controls-height: 92px;
+
+    callback toggle-play();
+    callback skip(int);
+    callback seek(float);
+    callback set-volume(float);
+    callback open-file();
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " ") { root.toggle-play(); return accept; }
+            if (e.text == Key.RightArrow) { root.skip(10); return accept; }
+            if (e.text == Key.LeftArrow) { root.skip(-10); return accept; }
+            reject
+        }
+
+        VerticalLayout {
+            // место под видео: его закрывает дочернее окно, в которое рисует libVLC
+            Rectangle {
+                background: black;
+                if !root.has-media: VerticalLayout {
+                    alignment: center;
+                    spacing: 14px;
+                    Text { text: "Что посмотрим?"; font-size: 24px; font-weight: 600; color: Pal.text; horizontal-alignment: center; }
+                    Text { text: "Прототип VLC Modern на Rust"; color: Pal.text2; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 160px; height: 36px; border-radius: 8px;
+                            background: open-ta.has-hover ? Pal.accent-hi : Pal.accent;
+                            Text { text: "Открыть файл"; color: Pal.on-accent; font-weight: 600; }
+                            open-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-file(); } }
+                        }
+                    }
+                }
+            }
+            // нижняя панель
+            Rectangle {
+                height: root.controls-height;
+                background: Pal.surface;
+                VerticalLayout {
+                    padding-left: 14px; padding-right: 14px; padding-top: 4px; padding-bottom: 6px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: root.cur-time; color: Pal.text2; font-size: 12px; vertical-alignment: center; }
+                        Bar { value <=> root.position; changed(v) => { root.seek(v); } }
+                        Text { text: root.total-time; color: Pal.text2; font-size: 12px; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        // слева громкость, справа «Открыть», по центру — воспроизведение
+                        HorizontalLayout {
+                            x: 0;
+                            width: 160px;
+                            alignment: start;
+                            spacing: 4px;
+                            IconBtn {
+                                y: (parent.height - self.height) / 2;
+                                path: "M3.5 9.6c0-.6.4-1 1-1h2.8L11.4 5c.6-.5 1.6-.1 1.6.7v12.6c0 .8-1 1.2-1.6.7l-4.1-3.6H4.5c-.6 0-1-.4-1-1z";
+                                clicked => { root.volume = root.volume > 0 ? 0 : 0.8; root.set-volume(root.volume); }
+                            }
+                            Bar {
+                                width: 90px;
+                                fill: #c8d23c;
+                                value <=> root.volume;
+                                changed(v) => { root.set-volume(v); }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            IconBtn { path: "M18.5 5.6v12.8c0 .8-.9 1.2-1.5.8L8 13c-.6-.4-.6-1.3 0-1.7l9-6.4c.6-.5 1.5 0 1.5.7zM5 5h2.6v14H5z"; icon-size: 16px; y: (parent.height - self.height) / 2; clicked => { root.skip(-60); } }
+                            IconBtn { path: "M5.2 9.2A7.8 7.8 0 1 1 4.6 14M4.4 4.8v4.6H9"; filled: false; label: "10"; size: 38px; icon-size: 24px; y: (parent.height - self.height) / 2; clicked => { root.skip(-10); } }
+                            Rectangle {
+                                width: 44px; height: 44px; border-radius: 22px;
+                                y: (parent.height - self.height) / 2;
+                                background: play-ta.has-hover ? Pal.accent-hi : Pal.accent;
+                                Path {
+                                    width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24;
+                                    x: (parent.width - self.width) / 2 + (root.playing ? 0 : 1.5px);
+                                    fill: Pal.on-accent;
+                                    commands: root.playing
+                                        ? "M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"
+                                        : "M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.3-7.2c.6-.4.6-1.3 0-1.7L8.6 3.9C7.9 3.5 7 4 7 4.8z";
+                                }
+                                play-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-play(); } }
+                            }
+                            IconBtn { path: "M18.8 9.2A7.8 7.8 0 1 0 19.4 14M19.6 4.8v4.6H15"; filled: false; label: "30"; size: 38px; icon-size: 24px; y: (parent.height - self.height) / 2; clicked => { root.skip(30); } }
+                            IconBtn { path: "M5.5 5.6v12.8c0 .8.9 1.2 1.5.8L16 13c.6-.4.6-1.3 0-1.7l-9-6.4c-.6-.5-1.5 0-1.5.7zM16.4 5H19v14h-2.6z"; icon-size: 16px; y: (parent.height - self.height) / 2; clicked => { root.skip(60); } }
+                        }
+                        HorizontalLayout {
+                            x: parent.width - self.width;
+                            width: 40px;
+                            IconBtn {
+                                y: (parent.height - self.height) / 2;
+                                path: "M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z";
+                                filled: false;
+                                clicked => { root.open-file(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

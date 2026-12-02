@@ -1,0 +1,30 @@
+[package]
+name = "vlc-modern-rs"
+version = "0.1.0"
+edition = "2021"
+description = "VLC Modern — прототип оболочки на Rust (Windows)"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+slint = { version = "1", features = ["raw-window-handle-06"] }
+raw-window-handle = "0.6"
+libloading = "0.8"
+rfd = "0.15"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[build-dependencies]
+slint-build = "1"
