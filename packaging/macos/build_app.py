@@ -1,13 +1,13 @@
-"""Сборка «Vorobix.app» и Vorobix-macOS-<arch>.dmg (запускается на macOS, см. .github/workflows/build.yml).
+"""Builds "Vorobix.app" and Vorobix-macOS-<arch>.dmg (runs on macOS, see .github/workflows/build.yml).
 
-Нужны: brew install --cask vlc (из него берётся движок) и pip install -r requirements.txt pyinstaller pillow.
+Needs: brew install --cask vlc (the engine comes from it) and pip install -r requirements.txt pyinstaller pillow.
 
-1. PyInstaller собирает приложение (Python + Qt).
-2. В Contents/Resources/vlc кладутся libvlc, libvlccore и плагины из VLC.app и строится кэш plugins.dat
-   (в VLC.app его нет — без кэша каждый запуск перебирает все плагины). В Resources, а не в Frameworks,
-   чтобы подпись приложения не переписывала плагины: иначе у них меняется дата и кэш перестаёт подходить.
-3. В Info.plist прописываются типы файлов — для «Открыть с помощью».
-4. Подпись без сертификата (ad-hoc) и упаковка в .dmg со ссылкой на «Программы».
+1. PyInstaller builds the app (Python + Qt).
+2. libvlc, libvlccore and the plugins from VLC.app go into Contents/Resources/vlc, and the plugins.dat cache
+   is built (VLC.app has none; without it every start goes through all plugins). Resources, not Frameworks,
+   so that signing the app does not rewrite the plugins: that changes their dates and the cache stops matching.
+3. File types are written into Info.plist, for "Open with".
+4. Signing without a certificate (ad-hoc) and packing into a .dmg with a link to Applications.
 """
 import os
 import platform
@@ -43,7 +43,7 @@ def main():
     png.write_bytes(install._png(256))
     version = install.VERSION
 
-    print("1/4 Приложение (PyInstaller)", flush=True)
+    print("1/4 App (PyInstaller)", flush=True)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
         str(ROOT / "main.py"), "--name", NAME, "--windowed", "--onedir", "--icon", png,
         "--osx-bundle-identifier", "io.github.rusparrow.vlcmodern",
@@ -52,14 +52,14 @@ def main():
         "--exclude-module", "PySide6.QtPdf", "--exclude-module", "PySide6.QtWebEngineCore", cwd=ROOT)
     app = BUILD / "dist" / f"{NAME}.app"
 
-    print("2/4 Движок VLC", flush=True)
+    print("2/4 VLC engine", flush=True)
     src = VLC_APP / "Contents" / "MacOS"
     dst = app / "Contents" / "Resources" / "vlc"
     (dst / "lib").mkdir(parents=True)
     for f in (src / "lib").iterdir():
         if f.name.startswith(("libvlc.", "libvlccore.")):
             shutil.copy2(f, dst / "lib" / f.name, follow_symlinks=False)
-    shutil.copytree(src / "plugins", dst / "plugins", symlinks=True)   # copy2 — даты сохраняются
+    shutil.copytree(src / "plugins", dst / "plugins", symlinks=True)   # copy2 keeps the dates
     if (src / "share").exists():
         shutil.copytree(src / "share", dst / "share", symlinks=True)
     run("otool", "-L", dst / "lib" / "libvlc.dylib")
@@ -92,7 +92,7 @@ def main():
     })
     plist_path.write_bytes(plistlib.dumps(pl))
 
-    print("4/4 Подпись и .dmg", flush=True)
+    print("4/4 Signing and .dmg", flush=True)
     run("codesign", "--force", "--deep", "--sign", "-", app)
     run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     arch = "arm64" if platform.machine() == "arm64" else "intel"
@@ -104,7 +104,7 @@ def main():
     out.parent.mkdir(exist_ok=True)
     out.unlink(missing_ok=True)
     run("hdiutil", "create", "-volname", NAME, "-srcfolder", stage, "-ov", "-format", "UDZO", out)
-    print(f"\nГотово: {out}  ({out.stat().st_size / 1024 / 1024:.0f} МБ)", flush=True)
+    print(f"\nDone: {out}  ({out.stat().st_size / 1024 / 1024:.0f} MB)", flush=True)
 
 
 if __name__ == "__main__":

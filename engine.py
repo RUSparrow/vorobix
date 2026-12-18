@@ -1,4 +1,4 @@
-"""Обёртка над libVLC: очередь, история, продолжение с места остановки."""
+"""libVLC wrapper: queue, history, resume where you left off."""
 import collections
 import hashlib
 import json
@@ -12,12 +12,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, Signal
 
+from i18n import tr
+
 
 def _use_bundled_vlc():
-    """В собранной версии движок VLC лежит рядом с программой (папка vlc).
+    """In the built version the VLC engine sits next to the program (the vlc folder).
 
-    Windows: vlc/libvlc.dll рядом с exe. Linux (AppImage): vlc/lib/libvlc.so.5, пути к
-    зависимостям выставляет AppRun. macOS: Vorobix.app/Contents/Frameworks/vlc/lib/libvlc.dylib.
+    Windows: vlc/libvlc.dll next to the exe. Linux (AppImage): vlc/lib/libvlc.so.5, AppRun sets the
+    paths to its dependencies. macOS: Vorobix.app/Contents/Resources/vlc/lib/libvlc.dylib.
     """
     if not getattr(sys, "frozen", False):
         return
@@ -34,7 +36,7 @@ def _use_bundled_vlc():
         if (lib / name).exists():
             import ctypes
             core = "libvlccore.dylib" if sys.platform == "darwin" else "libvlccore.so.9"
-            if (lib / core).exists():   # ядро грузим заранее, чтобы libvlc нашла его без системных путей
+            if (lib / core).exists():   # load the core first so libvlc finds it without system paths
                 ctypes.CDLL(str(lib / core), mode=ctypes.RTLD_GLOBAL)
             os.environ["PYTHON_VLC_LIB_PATH"] = str(lib / name)
             os.environ["PYTHON_VLC_MODULE_PATH"] = str(root / "plugins")
@@ -95,13 +97,13 @@ class Store:
     DEFAULTS = {
         "resume": True, "history": True, "hw_decoding": True, "autoplay_next": True,
         "sub_scale": 100, "sub_autodetect": True, "seek_step": 10, "show_library": True,
-        "hide_library_on_play": True, "volume": 80, "muted": False,
-        "mix_audio": False,   # играть все аудиодорожки файла одновременно
-        "fit_window": True,   # подгонять окно под форму видео
+        "hide_library_on_play": True, "volume": 80, "muted": False, "language": "auto",
+        "mix_audio": False,   # play all audio tracks of a file at once
+        "fit_window": True,   # fit the window to the shape of the video
     }
 
     def __init__(self):
-        self.s = QSettings()  # организация/имя берутся из QApplication
+        self.s = QSettings()  # organization/name come from QApplication
 
     def get(self, key):
         d = self.DEFAULTS.get(key)
@@ -150,9 +152,9 @@ class Engine(QObject):
     _ev_playing = Signal()
     _ev_error = Signal()
 
-    currentChanged = Signal()      # сменился файл
+    currentChanged = Signal()      # the file changed
     queueChanged = Signal()
-    stopped = Signal()             # очередь закончилась
+    stopped = Signal()             # the queue ended
     recentChanged = Signal()
     error = Signal(str)
     osdRequested = Signal(str, int)
@@ -165,7 +167,7 @@ class Engine(QObject):
                 f"--sub-text-scale={store.get('sub_scale')}"]
         if not store.get("sub_autodetect"):
             args.append("--no-sub-autodetect-file")
-        if os.environ.get("VLCMODERN_SELFTEST"):   # журнал libVLC для проверки сборок
+        if os.environ.get("VLCMODERN_SELFTEST"):   # libVLC log for checking builds
             args += ["--verbose=2", "--file-logging", f"--logfile={os.environ['VLCMODERN_SELFTEST']}.vlc.log"]
         self.inst = vlc.Instance(args) or vlc.Instance(["--quiet"])
         self.mp = self.inst.media_player_new()
@@ -181,7 +183,7 @@ class Engine(QObject):
 
         self.queue: list[str] = []
         self.index = -1
-        self.repeat = 0            # 0 — нет, 1 — один файл, 2 — вся очередь
+        self.repeat = 0            # 0: off, 1: one file, 2: whole queue
         self.rate = 1.0
         self.eq_preset = -1
         self._eq = None
@@ -194,16 +196,16 @@ class Engine(QObject):
         self._thumbs.timeout.connect(self._thumb_tick)
         self._thumbs.start()
 
-        # Несколько аудиодорожек сразу. libVLC 3 играет одну дорожку на проигрыватель,
-        # поэтому каждую дополнительную играет свой проигрыватель того же файла без видео,
-        # синхронизированный с основным. Сам файл не меняется.
+        # Several audio tracks at once. libVLC 3 plays one track per player, so every extra
+        # track is played by its own player of the same file without video, kept in sync with
+        # the main one. The file itself is not changed.
         self.mix = store.get("mix_audio")
         self.audio_device = ""
-        self._comps: list[dict] = []          # {"mp": MediaPlayer, "tid": id дорожки}
+        self._comps: list[dict] = []          # {"mp": MediaPlayer, "tid": track id}
         self._sync = QTimer(self, interval=250)
         self._sync.timeout.connect(self._sync_companions)
 
-    # ── очередь ─────────────────────────────────────────────────────────
+    # ── queue ─────────────────────────────────────────────────────────
     def current(self):
         return self.queue[self.index] if 0 <= self.index < len(self.queue) else None
 
@@ -294,7 +296,7 @@ class Engine(QObject):
         self.mp.stop()
         self.stopped.emit()
 
-    # ── управление ─────────────────────────────────────────────────────
+    # ── control ─────────────────────────────────────────────────────
     def toggle(self):
         st = self.mp.get_state()
         if st in (vlc.State.Ended, vlc.State.Stopped, vlc.State.NothingSpecial, vlc.State.Error):
@@ -357,7 +359,7 @@ class Engine(QObject):
         for mp in self._players():
             mp.audio_output_device_set(None, dev)
 
-    # ── несколько аудиодорожек одновременно ─────────────────────────────
+    # ── several audio tracks at once ─────────────────────────────
     def real_audio_ids(self):
         return [t for t, _ in self.audio_tracks() if t != -1]
 
@@ -366,13 +368,13 @@ class Engine(QObject):
         return bool(path) and not is_url(path) and len(self.real_audio_ids()) >= 2
 
     def active_audio(self):
-        """Дорожки, которые слышны сейчас."""
+        """Tracks that can be heard now."""
         main = self.mp.audio_get_track()
         ids = [main] if main != -1 else []
         return ids + [c["tid"] for c in self._comps]
 
     def set_mix(self, on):
-        """Переключатель «Все дорожки вместе». Запоминается для следующих файлов."""
+        """The 'All tracks together' switch. Remembered for the next files."""
         self.mix = bool(on)
         self.store.set("mix_audio", self.mix)
         if self.mix and self.can_mix():
@@ -381,7 +383,7 @@ class Engine(QObject):
             self._stop_companions()
 
     def toggle_audio(self, tid):
-        """Клик по дорожке: в режиме смешивания включает/выключает её, иначе — выбирает одну."""
+        """Click on a track: when mixing, turns it on/off; otherwise picks only it."""
         if not self.mix or not self.can_mix():
             self._stop_companions()
             self.mp.audio_set_track(tid)
@@ -416,8 +418,8 @@ class Engine(QObject):
         mp = self.inst.media_player_new()
         media = self.inst.media_new_path(path)
         t = max(0, self.mp.get_time())
-        # Дорожку выбираем по порядковому номеру (:audio-track), а не по id: нумерация id в разных
-        # сборках VLC (3.0.16 в Ubuntu, 3.0.21 на macOS) не совпадает с той, что видит основной плеер.
+        # Pick the track by its index (:audio-track), not by id: id numbering differs between VLC
+        # builds (3.0.16 on Ubuntu, 3.0.21 on macOS) and the main player sees other ids.
         ids = self.real_audio_ids()
         sel = f":audio-track={ids.index(tid)}" if tid in ids else f":audio-track-id={tid}"
         for opt in (":no-video", ":no-spu", ":no-sub-autodetect-file", sel,
@@ -450,7 +452,7 @@ class Engine(QObject):
             self._release_companion(c)
 
     def _sync_companions(self):
-        """Держит дополнительные дорожки в такт с основной: пауза, перемотка, скорость, расхождение."""
+        """Keeps the extra tracks in step with the main one: pause, seeking, speed, drift."""
         if not self._comps:
             self._sync.stop()
             return
@@ -466,7 +468,7 @@ class Engine(QObject):
                 continue
             if cst in (vlc.State.Ended, vlc.State.Stopped, vlc.State.Error):
                 if st == vlc.State.Playing and main_t < self.mp.get_length() - 1000:
-                    mp.play()  # перемотали назад после конца — запускаем снова
+                    mp.play()  # seeked back after the end: start again
                 continue
             if st == vlc.State.Paused and cst == vlc.State.Playing:
                 mp.set_pause(1)
@@ -476,7 +478,7 @@ class Engine(QObject):
                 mp.set_rate(self.rate)
             ct = mp.get_time()
             if not c.get("aligned") and cst == vlc.State.Playing and main_t >= 0:
-                # пока дорожка открывалась, основное видео ушло вперёд — выравниваем один раз сразу
+                # the main video moved on while the track was opening: align once right away
                 c["aligned"] = True
                 mp.set_time(main_t)
                 c["started"] = time.monotonic()
@@ -485,14 +487,14 @@ class Engine(QObject):
                 continue
             d = main_t - ct
             if abs(d) > 1500:
-                # явная перемотка основного видео — догоняем сразу
+                # the main video was seeked: catch up right away
                 mp.set_time(main_t)
                 c["started"] = time.monotonic()
                 c["drift"].clear()
                 continue
-            # get_time() в libVLC 3 обновляется рывками (шум ±300 мс), поэтому смотрим на медиану
-            # за ~2 с (шаг значений до 250 мс) и подстраиваем только при устойчивом расхождении
-            # больше 0.4 с — иначе звук щёлкал бы от лишних перемоток.
+            # get_time() in libVLC 3 updates in jumps (±300 ms noise), so we look at the median over
+            # ~2 s (values step up to 250 ms) and adjust only on a steady drift over 0.4 s.
+            # Otherwise extra seeks would make the sound click.
             c["drift"].append(d)
             if len(c["drift"]) == c["drift"].maxlen:
                 med = sorted(c["drift"])[len(c["drift"]) // 2]
@@ -504,7 +506,7 @@ class Engine(QObject):
     def _auto_mix(self):
         if self.mix and self.can_mix() and not self._comps:
             self.set_active_audio(self.real_audio_ids())
-            self.osd("Все аудиодорожки вместе", 1600)
+            self.osd(tr("All audio tracks together"), 1600)
 
     def spu_tracks(self):
         return [(i, _dec(n)) for i, n in (self.mp.video_get_spu_description() or [])]
@@ -539,11 +541,11 @@ class Engine(QObject):
         return str(out)
 
     def osd(self, text, ms=1400):
-        # Подсказку рисует окно Qt поверх видео: встроенный marquee VLC
-        # в режиме встраивания подвешивает вывод картинки.
+        # The hint is drawn by a Qt window over the video: VLC's own marquee
+        # freezes the picture when VLC is embedded.
         self.osdRequested.emit(text, ms)
 
-    # ── история и продолжение просмотра ──────────────────────────────────
+    # ── history and resume ──────────────────────────────────
     def progress_for(self, path):
         for r in self.store.recent():
             if r.get("path") == path:
@@ -561,7 +563,7 @@ class Engine(QObject):
         self._touch_recent(path, t if keep else 0, ln)
 
     def _snap_bg(self, out, width):
-        # Снимок ждёт отрисовки кадра — в главном потоке это может заблокировать окно.
+        # A snapshot waits for a frame to be drawn; on the main thread this can freeze the window.
         def run():
             try:
                 self.mp.video_take_snapshot(0, out, width, 0)
@@ -589,7 +591,7 @@ class Engine(QObject):
         self.store.save_recent([])
         self.recentChanged.emit()
 
-    # ── события libVLC (уже в главном потоке) ──────────────────────────────
+    # ── libVLC events (already on the main thread) ──────────────────────────────
     def _on_playing(self):
         self.mp.audio_set_volume(self.volume)
         self.mp.audio_set_mute(self.muted)
@@ -609,12 +611,12 @@ class Engine(QObject):
             if self._resume_ms > 0:
                 self.mp.set_time(self._resume_ms)
                 from widgets import fmt_time
-                self.osd(f"Продолжено с {fmt_time(self._resume_ms)}", 2500)
+                self.osd(tr("Resumed from {t}", t=fmt_time(self._resume_ms)), 2500)
             if path and self.store.get("history"):
                 self._touch_recent(path, self._resume_ms, max(0, self.mp.get_length()))
             if self.mix:
-                # Список дорожек появляется позже события Playing, а с медленного диска — через
-                # секунды. Пробуем несколько раз; _auto_mix ничего не делает, если уже смешивает.
+                # The track list appears after the Playing event, and from a slow drive seconds later.
+                # Try several times; _auto_mix does nothing if it already mixes.
                 for ms in (500, 1500, 3000, 6000):
                     QTimer.singleShot(ms, self._auto_mix)
             self.currentChanged.emit()
@@ -625,8 +627,8 @@ class Engine(QObject):
         ln = self.mp.get_length()
         broken = bool(path) and 0 <= ln < 1500 and not is_url(path)
         if broken:
-            # Например, оборванная запись: файл есть, но в нём меньше 1.5 с — сообщаем, а не молчим.
-            msg = f"Файл пустой или повреждён: {display_name(path)}"
+            # For example, a cut-off recording: the file exists but is shorter than 1.5 s. Say so instead of staying silent.
+            msg = tr("The file is empty or damaged: {name}", name=display_name(path))
             QTimer.singleShot(0, lambda: self.error.emit(msg))
         elif path and self.store.get("history"):
             self._touch_recent(path, 0, ln)
@@ -641,4 +643,4 @@ class Engine(QObject):
             self.stopped.emit()
 
     def _on_error(self):
-        self.error.emit(f"Не удалось открыть: {display_name(self.current() or '')}")
+        self.error.emit(tr("Could not open: {name}", name=display_name(self.current() or "")))

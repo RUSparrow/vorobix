@@ -1,4 +1,4 @@
-// Vorobix — прототип интерфейса на Slint. Палитра и иконки те же, что в theme.py.
+// Vorobix: Slint UI prototype. Same palette and icons as theme.py.
 
 global Pal {
     out property <color> bg: #0e0e0e;
@@ -11,11 +11,11 @@ global Pal {
     out property <color> on-accent: #151515;
 }
 
-// Кнопка-иконка: path — SVG-путь в квадрате 24x24
+// Icon button: path is an SVG path in a 24x24 square
 component IconBtn inherits Rectangle {
     in property <string> path;
     in property <bool> filled: true;
-    in property <string> label;   // число внутри (10 / 30)
+    in property <string> label;   // number inside (10 / 30)
     in property <length> size: 36px;
     in property <length> icon-size: 18px;
     callback clicked;
@@ -43,7 +43,7 @@ component IconBtn inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// Тонкая полоса с круглым бегунком (перемотка и громкость)
+// Thin bar with a round handle (seeking and volume)
 component Bar inherits Rectangle {
     in-out property <float> value;
     in property <color> fill: Pal.accent;
@@ -120,26 +120,26 @@ export component AppWindow inherits Window {
         }
 
         VerticalLayout {
-            // место под видео: его закрывает дочернее окно, в которое рисует libVLC
+            // space for the video: covered by the child window libVLC draws into
             Rectangle {
                 background: black;
                 if !root.has-media: VerticalLayout {
                     alignment: center;
                     spacing: 14px;
-                    Text { text: "Что посмотрим?"; font-size: 24px; font-weight: 600; color: Pal.text; horizontal-alignment: center; }
-                    Text { text: "Прототип Vorobix на Rust"; color: Pal.text2; horizontal-alignment: center; }
+                    Text { text: "What shall we watch?"; font-size: 24px; font-weight: 600; color: Pal.text; horizontal-alignment: center; }
+                    Text { text: "Vorobix prototype in Rust"; color: Pal.text2; horizontal-alignment: center; }
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {
                             width: 160px; height: 36px; border-radius: 8px;
                             background: open-ta.has-hover ? Pal.accent-hi : Pal.accent;
-                            Text { text: "Открыть файл"; color: Pal.on-accent; font-weight: 600; }
+                            Text { text: "Open file"; color: Pal.on-accent; font-weight: 600; }
                             open-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-file(); } }
                         }
                     }
                 }
             }
-            // нижняя панель
+            // bottom bar
             Rectangle {
                 height: root.controls-height;
                 background: Pal.surface;
@@ -152,7 +152,7 @@ export component AppWindow inherits Window {
                         Text { text: root.total-time; color: Pal.text2; font-size: 12px; vertical-alignment: center; }
                     }
                     Rectangle {
-                        // слева громкость, справа «Открыть», по центру — воспроизведение
+                        // volume on the left, "Open" on the right, playback in the middle
                         HorizontalLayout {
                             x: 0;
                             width: 160px;

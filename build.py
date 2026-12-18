@@ -1,15 +1,15 @@
-"""Сборка «Vorobix Setup.exe».
+"""Builds "Vorobix Setup.exe".
 
-    .venv\\Scripts\\python.exe build.py               — всё целиком
-    .venv\\Scripts\\python.exe build.py --setup-only  — только установщик (после правок setup.py)
+    .venv\\Scripts\\python.exe build.py               - everything
+    .venv\\Scripts\\python.exe build.py --setup-only  - only the installer (after changes to setup.py)
 
-1. Рисует иконку.
-2. PyInstaller собирает плеер в папку (Vorobix.exe + библиотеки Python/Qt).
-3. Рядом кладётся движок VLC (libvlc + плагины) из установленного VLC.
-4. Всё упаковывается в payload.zip, а он — внутрь установщика (setup.py).
+1. Draws the icon.
+2. PyInstaller builds the player into a folder (Vorobix.exe + Python/Qt libraries).
+3. The VLC engine (libvlc + plugins) from the installed VLC is put next to it.
+4. Everything is packed into payload.zip, and that goes inside the installer (setup.py).
 
-Нужны: установленный VLC 3.x (64-бит) и pip install pyinstaller в .venv.
-Результат: dist\\Vorobix Setup.exe
+Needs: installed VLC 3.x (64-bit) and pip install pyinstaller in .venv.
+Result: dist\\Vorobix Setup.exe
 """
 import os
 import shutil
@@ -24,9 +24,9 @@ DIST = ROOT / "dist"
 APP = BUILD / "app" / "Vorobix"
 VLC_DIR = Path(os.environ.get("VLC_DIR", r"C:\Program Files\VideoLAN\VLC"))
 
-# Плагины VLC, которые встроенному плееру не нужны: собственный интерфейс VLC (Qt5, скины) и т. п.
+# VLC plugins the embedded player does not need: VLC's own interface (Qt5, skins) and so on.
 SKIP_PLUGINS = {"gui", "control", "visualization"}
-PLUGIN_MTIME = 1735689600   # 2025-01-01 — та же константа в setup.py
+PLUGIN_MTIME = 1735689600   # 2025-01-01, same constant in setup.py
 
 
 def run(*args):
@@ -40,38 +40,38 @@ def pyinstaller(*args):
 
 def main():
     if not (VLC_DIR / "libvlc.dll").exists():
-        sys.exit(f"Не найден VLC в {VLC_DIR} (задайте путь переменной VLC_DIR)")
+        sys.exit(f"VLC not found in {VLC_DIR} (set the path in the VLC_DIR variable)")
     setup_only = "--setup-only" in sys.argv and (BUILD / "payload.zip").exists()
-    if setup_only:  # плеер не менялся — пересобрать только установщик
+    if setup_only:  # the player did not change: rebuild only the installer
         ico = BUILD / "vorobix.ico"
         return make_setup(ico)
     shutil.rmtree(BUILD, ignore_errors=True)
     BUILD.mkdir()
 
-    print("1/4 Иконка", flush=True)
+    print("1/4 Icon", flush=True)
     sys.path.insert(0, str(ROOT))
     import install
     ico = install.make_icon(BUILD / "vorobix.ico")
 
-    print("2/4 Плеер", flush=True)
+    print("2/4 Player", flush=True)
     pyinstaller("main.py", "--name", "Vorobix", "--windowed", "--onedir", "--icon", ico,
                 "--distpath", BUILD / "app", "--workpath", BUILD / "work", "--specpath", BUILD,
                 "--exclude-module", "tkinter",
                 "--exclude-module", "PySide6.QtWebEngineCore", "--exclude-module", "PySide6.QtQuick",
                 "--exclude-module", "PySide6.QtQml", "--exclude-module", "PySide6.QtPdf")
 
-    print("3/4 Движок VLC", flush=True)
+    print("3/4 VLC engine", flush=True)
     dst = APP / "vlc"
     dst.mkdir()
     for f in ("libvlc.dll", "libvlccore.dll", "COPYING.txt"):
         shutil.copy2(VLC_DIR / f, dst / f)
-    shutil.copytree(VLC_DIR / "lua", dst / "lua")  # разбор ссылок YouTube и т. п. для «Сетевого потока»
+    shutil.copytree(VLC_DIR / "lua", dst / "lua")  # YouTube and other link parsing for "Network stream"
     shutil.copytree(VLC_DIR / "plugins", dst / "plugins",
                     ignore=lambda d, names: [n for n in names if Path(d) == VLC_DIR / "plugins" and n in SKIP_PLUGINS])
-    # Кэш плагинов из установленного VLC перечисляет и выкинутые папки — пересобираем его.
-    # VLC сверяет в кэше дату каждого плагина. Распаковка меняет даты, поэтому и здесь, и в
-    # установщике ставим всем плагинам одну и ту же. Иначе кэш не подходит, и VLC при
-    # каждом запуске грузит все ~350 плагинов: первый старт после установки шёл больше 10 секунд.
+    # The plugin cache of the installed VLC also lists the folders we dropped, so rebuild it.
+    # VLC checks each plugin's date against the cache. Unpacking changes dates, so here and in the
+    # installer every plugin gets the same date. Otherwise the cache does not match and VLC loads
+    # all ~350 plugins on every start: the first start after install took over 10 seconds.
     (dst / "plugins" / "plugins.dat").unlink(missing_ok=True)
     for p in (dst / "plugins").rglob("*"):
         if p.is_file():
@@ -79,11 +79,11 @@ def main():
     if (VLC_DIR / "vlc-cache-gen.exe").exists():
         run(VLC_DIR / "vlc-cache-gen.exe", dst / "plugins")
 
-    # Лицензии — рядом с программой
+    # Licenses go next to the program
     for f in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
         shutil.copy2(ROOT / f, APP / f)
 
-    print("4/4 Установщик", flush=True)
+    print("4/4 Installer", flush=True)
     payload = BUILD / "payload.zip"
     with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(APP.rglob("*")):
@@ -103,7 +103,7 @@ def make_setup(ico):
                 "--exclude-module", "PySide6", "--exclude-module", "vlc")
 
     out = DIST / "Vorobix Setup.exe"
-    print(f"\nГотово: {out}  ({out.stat().st_size / 1024 / 1024:.0f} МБ)")
+    print(f"\nDone: {out}  ({out.stat().st_size / 1024 / 1024:.0f} MB)")
 
 
 if __name__ == "__main__":

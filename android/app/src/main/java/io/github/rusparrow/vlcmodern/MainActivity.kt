@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         LaunchedEffect(Unit) { if (!granted) ask.launch(mediaPerm) }
-        // после возврата из плеера — обновить «Продолжить просмотр»
+        // after returning from the player, refresh "Continue watching"
         val owner = LocalLifecycleOwner.current
         LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { reload++ } }
 
@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                     Image(painterResource(R.drawable.ic_vorobix), null, Modifier.size(56.dp))
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("Что посмотрим?", color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Text(getString(R.string.what_to_watch), color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Text("Vorobix", color = C.Muted, fontSize = 13.sp)
                     }
                 }
@@ -116,11 +116,11 @@ class MainActivity : ComponentActivity() {
                     shape = RoundedCornerShape(8.dp), modifier = Modifier.padding(start = 20.dp, top = 16.dp)) {
                     Icon(Icons.Filled.FolderOpen, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Открыть файл", fontWeight = FontWeight.SemiBold)
+                    Text(getString(R.string.open_file), fontWeight = FontWeight.SemiBold)
                 }
             }
             if (recent.isNotEmpty()) {
-                item { Header("Продолжить просмотр") }
+                item { Header(getString(R.string.continue_watching)) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recent) { r ->
@@ -129,34 +129,34 @@ class MainActivity : ComponentActivity() {
                                 Thumb(v, Modifier.fillMaxWidth().aspectRatio(16f / 9f), progress = if (r.len > 0) r.pos.toFloat() / r.len else 0f)
                                 Text(r.title, color = C.Text2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 6.dp))
-                                Text("${fmtTime(r.pos)} из ${fmtTime(r.len)}", color = C.Muted, fontSize = 11.sp)
+                                Text(getString(R.string.pos_of_len, fmtTime(r.pos), fmtTime(r.len)), color = C.Muted, fontSize = 11.sp)
                             }
                         }
                     }
                 }
             }
-            item { Header("Видео") }
+            item { Header(getString(R.string.video)) }
             if (!granted) {
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        Text("Разрешите доступ к видео, чтобы увидеть записи с телефона.", color = C.Text2)
+                        Text(getString(R.string.allow_video_access), color = C.Text2)
                         Button(onClick = { ask.launch(mediaPerm) }, colors = ButtonDefaults.buttonColors(containerColor = C.Elev, contentColor = C.Text),
-                            modifier = Modifier.padding(top = 10.dp)) { Text("Разрешить") }
+                            modifier = Modifier.padding(top = 10.dp)) { Text(getString(R.string.allow)) }
                     }
                 }
             } else if (videos.isEmpty()) {
-                item { Text("Видео не найдено", color = C.Muted, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item { Text(getString(R.string.no_videos), color = C.Muted, modifier = Modifier.padding(horizontal = 20.dp)) }
             } else {
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(bottom = 10.dp)) {
-                        item { Chip("Все", folder == null) { folder = null } }
-                        items(folders) { f -> Chip(f.ifBlank { "Без папки" }, folder == f) { folder = f } }
+                        item { Chip(getString(R.string.all), folder == null) { folder = null } }
+                        items(folders) { f -> Chip(f.ifBlank { getString(R.string.no_folder) }, folder == f) { folder = f } }
                     }
                 }
                 items(shown, key = { it.id }) { v ->
                     Row(Modifier.fillMaxWidth().clickable {
-                        // очередь — остальные видео той же папки, по порядку, как серии
+                        // queue: the other videos of the same folder, in order, like episodes
                         val same = videos.filter { it.folder == v.folder }.sortedBy { it.name.lowercase() }
                         PlayerActivity.start(this@MainActivity, same.map { it.uri }, same.indexOf(v).coerceAtLeast(0))
                     }.padding(horizontal = 20.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(v.name, color = C.Text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(fmtTime(v.durationMs), v.folder.ifBlank { null },
-                                if (v.height > v.width) "вертикальное" else null).joinToString(" · "),
+                                if (v.height > v.width) getString(R.string.vertical) else null).joinToString(" · "),
                                 color = C.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                     }

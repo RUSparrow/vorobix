@@ -1,5 +1,5 @@
-# Android-версия: сборка APK и самопроверка в эмуляторе.
-# Релизный APK подписывается ключом из секретов ANDROID_KEYSTORE_B64 и ANDROID_KEYSTORE_PASSWORD (артефакт android-release-apk).
+# Android version: builds the APK and runs a self-test in an emulator.
+# The release APK is signed with the key from secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD (artifact android-release-apk).
 name: android
 
 on:

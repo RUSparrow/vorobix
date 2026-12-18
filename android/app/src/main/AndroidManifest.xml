@@ -9,6 +9,7 @@
 
     <application
         android:allowBackup="true"
+        android:localeConfig="@xml/locales_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Vorobix"
@@ -31,7 +32,7 @@
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Vorobix.Player">
-            <!-- «Открыть с помощью» для видео и музыки -->
+            <!-- "Open with" for video and music -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

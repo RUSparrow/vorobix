@@ -117,7 +117,7 @@ class PlayerActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         engine = PlayerEngine(this)
-        // Экран — под форму видео: вертикальное смотрим стоя, широкое — лёжа (как окно на компьютере)
+        // Screen follows the video shape: vertical video in portrait, wide video in landscape (like the desktop window)
         engine.onVideoSize = { w, h ->
             if (autoRotate) requestedOrientation =
                 if (h > w) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -165,20 +165,20 @@ class PlayerActivity : ComponentActivity() {
         if (!on) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 
-    /** Подзаголовки из «Файлов»: libVLC читает только обычные файлы, поэтому копируем во временную папку. */
+    /** Subtitles from "Files": libVLC reads only regular files, so copy them to a temporary folder. */
     private fun addSubtitle(uri: Uri) {
         try {
             val name = engine.displayName(uri).ifBlank { "subs.srt" }
             val f = File(cacheDir, name)
             contentResolver.openInputStream(uri)?.use { inp -> f.outputStream().use { inp.copyTo(it) } }
             engine.addSubtitle(Uri.fromFile(f))
-            engine.message = "Субтитры добавлены"
+            engine.message = getString(R.string.subtitles_added)
         } catch (e: Exception) {
-            engine.message = "Не удалось открыть субтитры"
+            engine.message = getString(R.string.subtitles_failed)
         }
     }
 
-    // ── самопроверка (GitHub Actions, эмулятор) ───────────────────────────
+    // ── self-test (GitHub Actions, emulator) ───────────────────────────
     private fun selftest() {
         val h = android.os.Handler(mainLooper)
         h.postDelayed({
@@ -198,7 +198,7 @@ class PlayerActivity : ComponentActivity() {
         }, 8000)
     }
 
-    // ── интерфейс ─────────────────────────────────────────────────────────
+    // ── interface ─────────────────────────────────────────────────────────
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun PlayerScreen() {
@@ -230,7 +230,7 @@ class PlayerActivity : ComponentActivity() {
                         onDoubleTap = { off ->
                             val back = off.x < size.width / 2
                             e.seekBy(if (back) -10_000 else 10_000)
-                            e.message = if (back) "« 10 с" else "10 с »"
+                            e.message = getString(if (back) R.string.seek_back_10 else R.string.seek_fwd_10)
                         },
                     )
                 },
@@ -250,36 +250,36 @@ class PlayerActivity : ComponentActivity() {
 
             AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
-                    // затемнение сверху и снизу, чтобы кнопки читались на любом кадре
+                    // darken the top and bottom so the buttons are readable on any frame
                     Box(Modifier.fillMaxWidth().height(120.dp).align(Alignment.TopCenter)
                         .background(Brush.verticalGradient(listOf(Color(0xB0000000), Color.Transparent))))
                     Box(Modifier.fillMaxWidth().height(170.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC8000000)))))
 
-                    // шапка
+                    // top bar
                     Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = C.Text) }
+                        IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, getString(R.string.back), tint = C.Text) }
                         Text(e.title, color = C.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f))
-                        IconButton(onClick = { showTracks = true }) { Icon(Icons.Filled.Subtitles, "Субтитры и аудио", tint = C.Text) }
+                        IconButton(onClick = { showTracks = true }) { Icon(Icons.Filled.Subtitles, getString(R.string.subtitles_and_audio), tint = C.Text) }
                     }
 
-                    // по центру — воспроизведение, как в «Медиаплеере» Windows
+                    // playback in the middle, like Windows Media Player
                     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        RoundIcon(Icons.Filled.SkipPrevious, "Предыдущий", 30) { e.prev(); touch = System.currentTimeMillis() }
-                        RoundIcon(Icons.Filled.Replay10, "Назад на 10 секунд", 34) { e.seekBy(-10_000); touch = System.currentTimeMillis() }
+                        RoundIcon(Icons.Filled.SkipPrevious, getString(R.string.previous), 30) { e.prev(); touch = System.currentTimeMillis() }
+                        RoundIcon(Icons.Filled.Replay10, getString(R.string.back_10), 34) { e.seekBy(-10_000); touch = System.currentTimeMillis() }
                         Box(Modifier.size(72.dp).clip(CircleShape).background(C.Accent).clickable { e.toggle(); touch = System.currentTimeMillis() },
                             contentAlignment = Alignment.Center) {
                             Icon(if (e.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (e.playing) "Пауза" else "Играть", tint = C.OnAccent, modifier = Modifier.size(40.dp))
+                                getString(if (e.playing) R.string.pause else R.string.play), tint = C.OnAccent, modifier = Modifier.size(40.dp))
                         }
-                        RoundIcon(Icons.Filled.Forward30, "Вперёд на 30 секунд", 34) { e.seekBy(30_000); touch = System.currentTimeMillis() }
-                        RoundIcon(Icons.Filled.SkipNext, "Следующий", 30) { e.next(); touch = System.currentTimeMillis() }
+                        RoundIcon(Icons.Filled.Forward30, getString(R.string.forward_30), 34) { e.seekBy(30_000); touch = System.currentTimeMillis() }
+                        RoundIcon(Icons.Filled.SkipNext, getString(R.string.next), 30) { e.next(); touch = System.currentTimeMillis() }
                     }
 
-                    // низ: перемотка и кнопки
+                    // bottom: seek bar and buttons
                     Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 6.dp)) {
                         val len = e.lengthMs.coerceAtLeast(1)
@@ -292,7 +292,7 @@ class PlayerActivity : ComponentActivity() {
                                 onValueChangeFinished = { e.seekTo((dragValue * len).toLong()); dragging = false },
                                 colors = SliderDefaults.colors(thumbColor = C.Accent, activeTrackColor = C.Accent,
                                     inactiveTrackColor = Color(0x55FFFFFF)),
-                                // тонкая полоса и круглый бегунок, как на компьютере
+                                // thin bar and a round handle, like on desktop
                                 thumb = { Box(Modifier.size(16.dp).background(C.Accent, CircleShape)) },
                                 track = { st ->
                                     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
@@ -305,15 +305,15 @@ class PlayerActivity : ComponentActivity() {
                             Text(if (e.lengthMs > 0) fmtTime(e.lengthMs) else "--:--", color = C.Text2, fontSize = 12.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { setAutoRotate(!autoRotate); e.message = if (autoRotate) "Поворот под видео" else "Поворот как у телефона" }) {
-                                Icon(Icons.Filled.ScreenRotation, "Поворот", tint = if (autoRotate) C.Accent else C.Text)
+                            IconButton(onClick = { setAutoRotate(!autoRotate); e.message = getString(if (autoRotate) R.string.rotate_to_video else R.string.rotate_like_phone) }) {
+                                Icon(Icons.Filled.ScreenRotation, getString(R.string.rotation), tint = if (autoRotate) C.Accent else C.Text)
                             }
                             IconButton(onClick = {
                                 scale = (scale + 1) % 3
                                 e.mp.videoScale = listOf(MediaPlayer.ScaleType.SURFACE_BEST_FIT, MediaPlayer.ScaleType.SURFACE_FILL,
                                     MediaPlayer.ScaleType.SURFACE_ORIGINAL)[scale]
-                                e.message = listOf("Целиком", "Заполнить экран", "Исходный размер")[scale]
-                            }) { Icon(Icons.Filled.AspectRatio, "Масштаб", tint = C.Text) }
+                                e.message = getString(listOf(R.string.scale_fit, R.string.scale_fill, R.string.scale_original)[scale])
+                            }) { Icon(Icons.Filled.AspectRatio, getString(R.string.scale), tint = C.Text) }
                             Spacer(Modifier.weight(1f))
                             Box {
                                 TextButton(onClick = { showSpeed = true }) {
@@ -326,7 +326,7 @@ class PlayerActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            IconButton(onClick = { showTracks = true }) { Icon(Icons.Filled.Subtitles, "Субтитры и аудио", tint = C.Text) }
+                            IconButton(onClick = { showTracks = true }) { Icon(Icons.Filled.Subtitles, getString(R.string.subtitles_and_audio), tint = C.Text) }
                         }
                     }
                 }
@@ -347,29 +347,29 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Субтитры и аудио в одном меню — выбранный пункт с оранжевой полоской, как на компьютере. */
+    /** Subtitles and audio in one menu; the selected item has an orange stripe, like on desktop. */
     @Composable
     private fun TracksSheet(onPickSub: () -> Unit) {
         val e = engine
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-            Section("Субтитры")
-            OptionRow("Выкл.", e.spu == -1 || e.subs.isEmpty()) { e.selectSpu(-1) }
+            Section(getString(R.string.subtitles))
+            OptionRow(getString(R.string.off), e.spu == -1 || e.subs.isEmpty()) { e.selectSpu(-1) }
             e.subs.forEach { t -> OptionRow(t.name, t.id == e.spu) { e.selectSpu(t.id) } }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(onClick = onPickSub).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Add, null, tint = C.Accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Выберите файл субтитров…", color = C.Text2)
+                Text(getString(R.string.choose_sub_file), color = C.Text2)
             }
             HorizontalDivider(color = C.Border, modifier = Modifier.padding(vertical = 6.dp))
-            Section("Аудио")
-            if (e.audio.isEmpty()) Text("Нет дорожек", color = C.Muted, modifier = Modifier.padding(12.dp))
+            Section(getString(R.string.audio))
+            if (e.audio.isEmpty()) Text(getString(R.string.no_tracks), color = C.Muted, modifier = Modifier.padding(12.dp))
             e.audio.forEach { t -> OptionRow(t.name, t.id in e.activeAudio) { e.toggleAudio(t.id) } }
             if (e.canMix()) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Все дорожки вместе", color = C.Text)
-                        Text("Например, звук игры и микрофон. Файл не меняется.", color = C.Muted, fontSize = 12.sp)
+                        Text(getString(R.string.all_tracks_together), color = C.Text)
+                        Text(getString(R.string.all_tracks_hint), color = C.Muted, fontSize = 12.sp)
                     }
                     Switch(MediaRepo.mixAudio, onCheckedChange = { e.setMix(it) },
                         colors = SwitchDefaults.colors(checkedTrackColor = C.Accent, checkedThumbColor = C.OnAccent))

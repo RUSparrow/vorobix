@@ -1,5 +1,5 @@
-//! Минимальная обвязка libVLC 3: libvlc.dll грузится во время работы (libloading),
-//! поэтому для сборки не нужны ни заголовки, ни .lib — только сама VLC рядом.
+//! Minimal libVLC 3 binding: libvlc.dll is loaded at run time (libloading),
+//! so the build needs no headers or .lib, only VLC itself nearby.
 
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ pub struct Player {
     pub dir: PathBuf,
 }
 
-/// Где искать VLC: папка `vlc` рядом с программой, затем установленный Vorobix, затем обычный VLC.
+/// Where to look for VLC: the `vlc` folder next to the program, then installed Vorobix, then regular VLC.
 fn find_vlc() -> Option<PathBuf> {
     let mut c = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
@@ -63,9 +63,9 @@ fn wide(s: &Path) -> Vec<u16> {
 
 impl Player {
     pub fn new() -> Result<Player, String> {
-        let dir = find_vlc().ok_or("Не найден VLC (libvlc.dll)")?;
+        let dir = find_vlc().ok_or("VLC not found (libvlc.dll)")?;
         unsafe {
-            // libvlc.dll тянет libvlccore.dll из той же папки
+            // libvlc.dll loads libvlccore.dll from the same folder
             windows_sys::Win32::System::LibraryLoader::SetDllDirectoryW(wide(&dir).as_ptr());
             std::env::set_var("VLC_PLUGIN_PATH", dir.join("plugins"));
             let lib = libloading::Library::new(dir.join("libvlc.dll")).map_err(|e| e.to_string())?;
@@ -105,7 +105,7 @@ impl Player {
             let argv: Vec<*const c_char> = args.iter().map(|s| s.as_ptr()).collect();
             let inst = (api.new)(argv.len() as c_int, argv.as_ptr());
             if inst.is_null() {
-                return Err("libvlc_new не удалось".into());
+                return Err("libvlc_new failed".into());
             }
             let mp = (api.mp_new)(inst);
             (api.video_set_mouse_input)(mp, 0);

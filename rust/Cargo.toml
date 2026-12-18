@@ -2,7 +2,7 @@
 name = "vorobix-rs"
 version = "0.1.0"
 edition = "2021"
-description = "Vorobix — прототип оболочки на Rust (Windows)"
+description = "Vorobix: Rust prototype of the player shell (Windows)"
 license = "GPL-3.0-or-later"
 
 [dependencies]

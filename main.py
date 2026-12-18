@@ -1,4 +1,4 @@
-"""Vorobix — современная оболочка над движком VLC (libVLC)."""
+"""Vorobix: a modern player on top of the VLC engine (libVLC)."""
 import ctypes
 import os
 import sys
@@ -14,7 +14,9 @@ from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QKeySequenc
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
+import i18n
 import theme as T
+from i18n import tr
 from engine import SUB_EXT, VIDEO_EXT, AUDIO_EXT, PLAYLIST_EXT, Engine, Store, data_dir, display_name, is_media, natural_key
 from library import SECTION_ICON, SECTION_TITLE, HomePage, LibraryPanel, Rail, styled_menu
 from widgets import (FramelessDialog, IconButton, OptionRow, PlayButton, Popover, SeekBar, Segmented, Toggle,
@@ -25,10 +27,10 @@ WM_NCHITTEST = 0x0084
 HTCAPTION, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT = 2, 10, 11, 12, 13, 14, 15, 16, 17
 HTTRANSPARENT = -1
 EDGE = 7
-FRAME = 5   # ширина рамки, за которую тянут окно
+FRAME = 5   # width of the border used to resize the window
 
 
-# ── Видео ────────────────────────────────────────────────────────────────
+# ── Video ────────────────────────────────────────────────────────────────
 class VideoSurface(QWidget):
     clicked = Signal()
     doubleClicked = Signal()
@@ -58,7 +60,7 @@ class VideoSurface(QWidget):
             self.doubleClicked.emit()
 
     def nativeEvent(self, et, message):
-        # Края окна над видео отдаём родителю, чтобы за них можно было тянуть.
+        # Window edges over the video go to the parent, so they can be dragged.
         if bytes(et) == b"windows_generic_MSG":
             msg = wintypes.MSG.from_address(int(message))
             if msg.message == WM_NCHITTEST and self._win.edge_at(QCursor.pos()):
@@ -66,7 +68,7 @@ class VideoSurface(QWidget):
         return super().nativeEvent(et, message)
 
 
-# ── Шапка ────────────────────────────────────────────────────────────────
+# ── Title bar ────────────────────────────────────────────────────────────────
 class TitleBar(QWidget):
     def __init__(self, win):
         super().__init__()
@@ -77,9 +79,9 @@ class TitleBar(QWidget):
         lay.setSpacing(2)
         self.logo = IconButton("logo", APP, 30, 20)
         self.logo.clicked.connect(win.show_main_menu_at_logo)
-        self.more = IconButton("more", "Меню", 30, 18)
+        self.more = IconButton("more", tr("Menu"), 30, 18)
         self.more.clicked.connect(win.show_main_menu)
-        self.side = IconButton("sidebar", "Библиотека (Ctrl+L)", 30, 18)
+        self.side = IconButton("sidebar", tr("Library") + " (Ctrl+L)", 30, 18)
         self.side.setCheckable(True)
         self.side.clicked.connect(win.toggle_library)
         for w in (self.logo, self.more, self.side):
@@ -97,10 +99,10 @@ class TitleBar(QWidget):
         lay.addSpacing(4)
         lay.addWidget(self.crumb)
         lay.addStretch(1)
-        self.btn_min = IconButton("minimize", "Свернуть", 40, 16)
-        self.btn_max = IconButton("maximize", "Развернуть", 40, 15)
-        self.btn_fs = IconButton("fullscreen", "Во весь экран (F)", 40, 16)
-        self.btn_close = IconButton("close", "Закрыть", 40, 16)
+        self.btn_min = IconButton("minimize", tr("Minimize"), 40, 16)
+        self.btn_max = IconButton("maximize", tr("Maximize"), 40, 15)
+        self.btn_fs = IconButton("fullscreen", tr("Full screen") + " (F)", 40, 16)
+        self.btn_close = IconButton("close", tr("Close"), 40, 16)
         self.btn_close.danger = True
         self.btn_min.clicked.connect(win.showMinimized)
         self.btn_max.clicked.connect(win.toggle_maximize)
@@ -140,7 +142,7 @@ class TitleBar(QWidget):
     def is_drag_area(self, w):
         return w in (self, self.title, self.crumb, self.crumb_icon) or w is None
 
-    # На Windows шапку обрабатывает nativeEvent (WM_NCHITTEST); на Linux и macOS — средствами Qt.
+    # On Windows the title bar is handled by nativeEvent (WM_NCHITTEST); on Linux and macOS by Qt.
     def mousePressEvent(self, e):
         if not IS_WIN and e.button() == Qt.LeftButton and self.is_drag_area(self.childAt(e.position().toPoint())):
             if self.win._maxed:
@@ -158,9 +160,9 @@ class TitleBar(QWidget):
         super().mouseDoubleClickEvent(e)
 
 
-# ── Нижняя панель ────────────────────────────────────────────────────────
+# ── Bottom bar ────────────────────────────────────────────────────────
 class ControlBar(QWidget):
-    """Нижняя панель: полоса перемотки сверху, кнопки управления — по центру, как в «Медиаплеере» Windows."""
+    """Bottom bar: seek bar on top, controls in the center, like the Windows Media Player app."""
     HEIGHT = 92
 
     def __init__(self, win):
@@ -189,10 +191,10 @@ class ControlBar(QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(0)
-        # слева — громкость
+        # left: volume
         left = QHBoxLayout()
         left.setSpacing(2)
-        self.mute = IconButton("volume", "Без звука (M)", 36, 19)
+        self.mute = IconButton("volume", tr("Mute") + " (M)", 36, 19)
         self.mute.clicked.connect(win.toggle_mute)
         self.vol = VolumeBar()
         self.vol.set_value(e.volume)
@@ -201,16 +203,16 @@ class ControlBar(QWidget):
         left.addWidget(self.mute)
         left.addWidget(self.vol)
         left.addStretch(1)
-        # по центру — воспроизведение
+        # center: playback
         mid = QHBoxLayout()
         mid.setSpacing(6)
-        self.shuffle = IconButton("shuffle", "Перемешать очередь", 36, 18)
-        self.prev = IconButton("prev", "Предыдущий (P)", 36, 16)
-        self.back = IconButton("skip-back", "Назад на 10 секунд", 38, 24)
+        self.shuffle = IconButton("shuffle", tr("Shuffle queue"), 36, 18)
+        self.prev = IconButton("prev", tr("Previous") + " (P)", 36, 16)
+        self.back = IconButton("skip-back", tr("Back 10 seconds"), 38, 24)
         self.play = PlayButton()
-        self.fwd = IconButton("skip-fwd", "Вперёд на 30 секунд", 38, 24)
-        self.next = IconButton("next", "Следующий (N)", 36, 16)
-        self.repeat = IconButton("repeat", "Повтор", 36, 18)
+        self.fwd = IconButton("skip-fwd", tr("Forward 30 seconds"), 38, 24)
+        self.next = IconButton("next", tr("Next") + " (N)", 36, 16)
+        self.repeat = IconButton("repeat", tr("Repeat"), 36, 18)
         self.repeat.setCheckable(True)
         self.shuffle.clicked.connect(win.shuffle_queue)
         self.prev.clicked.connect(e.prev)
@@ -221,21 +223,21 @@ class ControlBar(QWidget):
         self.repeat.clicked.connect(win.cycle_repeat)
         for b in (self.shuffle, self.prev, self.back, self.play, self.fwd, self.next, self.repeat):
             mid.addWidget(b, 0, Qt.AlignVCenter)
-        # справа — дорожки, настройки, очередь, полный экран
+        # right: tracks, settings, queue, full screen
         right = QHBoxLayout()
         right.setSpacing(2)
         right.addStretch(1)
-        self.tracks = IconButton("subtitles", "Субтитры и аудио", 36, 19)
-        self.gear = IconButton("settings", "Воспроизведение", 36, 19)
-        self.listb = IconButton("list", "Очередь", 36, 19)
-        self.fs = IconButton("fullscreen", "Во весь экран (F)", 36, 18)
+        self.tracks = IconButton("subtitles", tr("Subtitles and audio"), 36, 19)
+        self.gear = IconButton("settings", tr("Playback"), 36, 19)
+        self.listb = IconButton("list", tr("Queue"), 36, 19)
+        self.fs = IconButton("fullscreen", tr("Full screen") + " (F)", 36, 18)
         self.tracks.clicked.connect(lambda: win.show_tracks(self.tracks))
         self.gear.clicked.connect(lambda: win.show_playback(self.gear))
         self.listb.clicked.connect(win.show_queue)
         self.fs.clicked.connect(win.toggle_fullscreen)
         for b in (self.tracks, self.gear, self.listb, self.fs):
             right.addWidget(b)
-        # равные боковые колонки — центр всегда ровно посередине
+        # equal side columns keep the center exactly in the middle
         self.lw, self.rw = QWidget(), QWidget()
         self.lw.setLayout(left)
         self.rw.setLayout(right)
@@ -251,12 +253,12 @@ class ControlBar(QWidget):
         r = self.win.engine.repeat
         self.repeat.setChecked(r > 0)
         self.repeat.set_icon("repeat-one" if r == 1 else "repeat")
-        self.repeat.setToolTip(("Повтор: выкл.", "Повтор: один файл", "Повтор: вся очередь")[r])
+        self.repeat.setToolTip((tr("Repeat: off"), tr("Repeat: one file"), tr("Repeat: whole queue"))[r])
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
         w = self.width()
-        # в узком окне (вертикальное видео) прячем второстепенное
+        # in a narrow window (vertical video) hide the less important buttons
         self.vol.setVisible(w >= 640)
         self.shuffle.setVisible(w >= 560)
         self.repeat.setVisible(w >= 560)
@@ -274,7 +276,7 @@ class ControlBar(QWidget):
 
 
 class FloatingHost(QWidget):
-    """Плавающая подложка для нижней панели в полноэкранном режиме."""
+    """Floating background for the bottom bar in full screen."""
 
     def __init__(self, parent):
         super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -292,7 +294,7 @@ class FloatingHost(QWidget):
 
 
 class OsdWindow(QWidget):
-    """Подсказка поверх видео (громкость, перемотка, скорость)."""
+    """Hint over the video (volume, seeking, speed)."""
 
     def __init__(self, parent):
         super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -331,9 +333,9 @@ class OsdWindow(QWidget):
         p.drawText(self.rect().adjusted(6, 0, 0, 0), Qt.AlignCenter, self.text)
 
 
-# ── Всплывающие панели ───────────────────────────────────────────────────
+# ── Popovers ───────────────────────────────────────────────────
 class TracksPopover(Popover):
-    """Субтитры и аудио в одном меню, как в «Медиаплеере» Windows."""
+    """Subtitles and audio in one menu, like the Windows Media Player app."""
 
     def __init__(self, win):
         super().__init__(win, 300)
@@ -356,21 +358,21 @@ class TracksPopover(Popover):
     def rebuild(self):
         self._clear()
         e = self.win.engine
-        # ── субтитры
-        self.content.addWidget(section_label("Субтитры"))
+        # ── subtitles
+        self.content.addWidget(section_label(tr("Subtitles")))
         cur = e.mp.video_get_spu()
         spu = [(t, n) for t, n in e.spu_tracks() if t != -1]
-        self._row("Выкл.", cur == -1 or not spu, lambda: e.mp.video_set_spu(-1))
+        self._row(tr("Off"), cur == -1 or not spu, lambda: e.mp.video_set_spu(-1))
         for tid, name in spu:
-            self._row(name or f"Субтитры {tid}", tid == cur, lambda t=tid: e.mp.video_set_spu(t))
-        r = OptionRow("Выберите файл субтитров…", icon="plus")
+            self._row(name or tr("Subtitles {n}", n=tid), tid == cur, lambda t=tid: e.mp.video_set_spu(t))
+        r = OptionRow(tr("Choose a subtitle file…"), icon="plus")
         r.clicked.connect(self._add_sub)
         self.content.addWidget(r)
         if spu and cur != -1:
             row = QHBoxLayout()
             row.setContentsMargins(8, 2, 8, 4)
-            minus = QPushButton("−0.1 с")
-            plus = QPushButton("+0.1 с")
+            minus = QPushButton("−0.1 " + tr("s"))
+            plus = QPushButton("+0.1 " + tr("s"))
             self.delay = QLabel()
             self.delay.setAlignment(Qt.AlignCenter)
             self._upd_delay()
@@ -384,29 +386,29 @@ class TracksPopover(Popover):
             self.content.addWidget(w)
         self.content.addSpacing(4)
         self.content.addWidget(hline())
-        # ── аудио
-        self.content.addWidget(section_label("Аудио"))
+        # ── audio
+        self.content.addWidget(section_label(tr("Audio")))
         active = e.active_audio()
         tracks = [(t, n) for t, n in e.audio_tracks() if t != -1]
         if not tracks:
-            self.content.addWidget(OptionRow("Нет дорожек"))
+            self.content.addWidget(OptionRow(tr("No tracks")))
         for tid, name in tracks:
-            self._row(name or f"Дорожка {tid}", tid in active, lambda t=tid: e.toggle_audio(t))
+            self._row(name or tr("Track {n}", n=tid), tid in active, lambda t=tid: e.toggle_audio(t))
         if e.can_mix():
             self.content.addWidget(self._mix_row(e.mix))
         devs = e.audio_devices()[:8]
         if len(devs) > 1:
             self.content.addSpacing(4)
             self.content.addWidget(hline())
-            self.content.addWidget(section_label("Устройство вывода"))
+            self.content.addWidget(section_label(tr("Output device")))
             cur_dev = e.current_audio_device()
             for dev, desc in devs:
-                self._row(desc or "По умолчанию", dev == cur_dev or (not cur_dev and not dev),
+                self._row(desc or tr("Default"), dev == cur_dev or (not cur_dev and not dev),
                           lambda d=dev: e.set_audio_device(d))
         self.adjustSize()
 
     def _mix_row(self, on):
-        """«Все дорожки вместе»: например, голос и звук ПК из записи — только на время просмотра."""
+        """'All tracks together': for example, voice and PC sound of a recording, only while watching."""
         e = self.win.engine
         w = QWidget()
         lay = QHBoxLayout(w)
@@ -414,8 +416,8 @@ class TracksPopover(Popover):
         lay.setSpacing(10)
         text = QVBoxLayout()
         text.setSpacing(0)
-        title = QLabel("Все дорожки вместе")
-        hint = QLabel("Выберите выше, какие дорожки слушать. Файл не меняется.")
+        title = QLabel(tr("All tracks together"))
+        hint = QLabel(tr("Choose above which tracks to hear. The file is not changed."))
         hint.setObjectName("muted")
         hint.setStyleSheet(f"color: {T.MUTED}; font-size: 11px;")
         hint.setWordWrap(True)
@@ -423,7 +425,7 @@ class TracksPopover(Popover):
         text.addWidget(hint)
         lay.addLayout(text, 1)
         t = Toggle(on)
-        t.toggled.connect(lambda v: (e.set_mix(v), e.osd("Все аудиодорожки вместе" if v else "Одна аудиодорожка", 1200),
+        t.toggled.connect(lambda v: (e.set_mix(v), e.osd(tr("All audio tracks together") if v else tr("One audio track"), 1200),
                                      QTimer.singleShot(0, self.rebuild)))
         lay.addWidget(t, 0, Qt.AlignVCenter)
         return w
@@ -435,7 +437,7 @@ class TracksPopover(Popover):
 
     def _upd_delay(self):
         d = self.win.engine.mp.video_get_spu_delay() / 1e6
-        self.delay.setText(f"Задержка {d:+.1f} с")
+        self.delay.setText(tr("Delay {d} s", d=f"{d:+.1f}"))
 
     def _add_sub(self):
         self.hide()
@@ -447,31 +449,31 @@ class PlaybackPopover(Popover):
         super().__init__(win, 330)
         self.win = win
         e = win.engine
-        self.body.addWidget(section_label("Скорость"))
+        self.body.addWidget(section_label(tr("Speed")))
         self.rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
         self.rate = Segmented(["0.5", "0.75", "1×", "1.25", "1.5", "2"], 2)
         self.rate.changed.connect(lambda i: win.set_rate(self.rates[i]))
         self.body.addWidget(self.rate)
-        self.body.addWidget(section_label("Соотношение сторон"))
+        self.body.addWidget(section_label(tr("Aspect ratio")))
         self.ratios = [None, "16:9", "4:3", "21:9", "1:1"]
-        self.aspect = Segmented(["Авто", "16:9", "4:3", "21:9", "1:1"], 0)
+        self.aspect = Segmented([tr("Auto"), "16:9", "4:3", "21:9", "1:1"], 0)
         self.aspect.changed.connect(lambda i: e.mp.video_set_aspect_ratio(self.ratios[i]))
         self.body.addWidget(self.aspect)
-        self.body.addWidget(section_label("Повтор"))
-        self.rep = Segmented(["Нет", "Один файл", "Вся очередь"], e.repeat)
+        self.body.addWidget(section_label(tr("Repeat")))
+        self.rep = Segmented([tr("Off"), tr("One file"), tr("Whole queue")], e.repeat)
         self.rep.changed.connect(lambda i: (setattr(e, "repeat", i), win.controls.sync_repeat()))
         self.body.addWidget(self.rep)
-        self.body.addWidget(section_label("Эквалайзер"))
+        self.body.addWidget(section_label(tr("Equalizer")))
         self.eq = QComboBox()
-        self.eq.addItem("Выключен")
+        self.eq.addItem(tr("Off"))
         self.eq.addItems(e.eq_presets())
         self.eq.currentIndexChanged.connect(lambda i: e.set_eq(i - 1))
         self.body.addWidget(self.eq)
         self.body.addSpacing(8)
         self.body.addWidget(hline())
-        snap = OptionRow("Снимок кадра  (Shift+S)", icon="camera")
+        snap = OptionRow(tr("Snapshot") + "  (Shift+S)", icon="camera")
         snap.clicked.connect(lambda: (self.hide(), win.snapshot()))
-        sett = OptionRow("Все настройки…  (Ctrl+P)", icon="sliders")
+        sett = OptionRow(tr("All settings…") + "  (Ctrl+P)", icon="sliders")
         sett.clicked.connect(lambda: (self.hide(), win.open_settings()))
         self.body.addWidget(snap)
         self.body.addWidget(sett)
@@ -483,10 +485,10 @@ class PlaybackPopover(Popover):
         self.rep.set_index(e.repeat)
 
 
-# ── Диалоги ──────────────────────────────────────────────────────────────
+# ── Dialogs ──────────────────────────────────────────────────────────────
 class SettingsDialog(FramelessDialog):
     def __init__(self, win):
-        super().__init__("Настройки", win)
+        super().__init__(tr("Settings"), win)
         self.win = win
         s = win.store
         self.resize(720, 470)
@@ -496,7 +498,7 @@ class SettingsDialog(FramelessDialog):
         nav = QVBoxLayout()
         nav.setSpacing(2)
         self.pages = QStackedWidget()
-        cats = [("Общие", "sliders"), ("Воспроизведение", "play"), ("Субтитры", "subtitles"), ("Интерфейс", "sidebar")]
+        cats = [(tr("General"), "sliders"), (tr("Playback"), "play"), (tr("Subtitles"), "subtitles"), (tr("Interface"), "sidebar")]
         self.cat_btns = []
         for i, (name, icon) in enumerate(cats):
             b = QPushButton("  " + name)
@@ -547,38 +549,45 @@ class SettingsDialog(FramelessDialog):
             t.toggled.connect(lambda v: (s.set(key, v), restart and self._restart_note()))
             return t
 
-        v = page("ОБЩИЕ")
-        row(v, "Продолжать с места остановки", toggle("resume"), "Файл откроется там, где вы закончили")
-        row(v, "Вести историю просмотра", toggle("history"))
-        clr = QPushButton("Очистить")
-        clr.clicked.connect(lambda: (win.engine.clear_history(), clr.setText("Очищено")))
-        row(v, "История и миниатюры", clr)
+        v = page(tr("General").upper())
+        row(v, tr("Resume where you left off"), toggle("resume"), tr("The file opens where you stopped"))
+        row(v, tr("Keep watch history"), toggle("history"))
+        clr = QPushButton(tr("Clear"))
+        clr.clicked.connect(lambda: (win.engine.clear_history(), clr.setText(tr("Cleared"))))
+        row(v, tr("History and thumbnails"), clr)
         v.addStretch(1)
 
-        v = page("ВОСПРОИЗВЕДЕНИЕ")
-        row(v, "Аппаратное декодирование", toggle("hw_decoding", True), "Меньше нагрузка на процессор")
-        row(v, "Автоматически играть следующий файл", toggle("autoplay_next"))
+        v = page(tr("Playback").upper())
+        row(v, tr("Hardware decoding"), toggle("hw_decoding", True), tr("Less load on the processor"))
+        row(v, tr("Play the next file automatically"), toggle("autoplay_next"))
         steps = [5, 10, 30]
-        sg = Segmented(["5 с", "10 с", "30 с"], steps.index(s.get("seek_step")) if s.get("seek_step") in steps else 1)
+        sg = Segmented([f"{n} " + tr("s") for n in steps], steps.index(s.get("seek_step")) if s.get("seek_step") in steps else 1)
         sg.changed.connect(lambda i: s.set("seek_step", steps[i]))
-        row(v, "Шаг перемотки стрелками", sg)
+        row(v, tr("Arrow keys seek by"), sg)
         v.addStretch(1)
 
-        v = page("СУБТИТРЫ")
+        v = page(tr("Subtitles").upper())
         scales = [80, 100, 130, 170]
         sc = Segmented(["S", "M", "L", "XL"], scales.index(s.get("sub_scale")) if s.get("sub_scale") in scales else 1)
         sc.changed.connect(lambda i: (s.set("sub_scale", scales[i]), self._restart_note()))
-        row(v, "Размер шрифта", sc)
-        row(v, "Подхватывать субтитры рядом с файлом", toggle("sub_autodetect", True))
+        row(v, tr("Font size"), sc)
+        row(v, tr("Load subtitles found next to the file"), toggle("sub_autodetect", True))
         v.addStretch(1)
 
-        v = page("ИНТЕРФЕЙС")
-        row(v, "Показывать библиотеку при запуске", toggle("show_library"))
-        row(v, "Скрывать библиотеку при воспроизведении", toggle("hide_library_on_play"))
-        row(v, "Подгонять окно под видео", toggle("fit_window"), "Вертикальное видео — узкое окно, фильм — без чёрных полос")
+        v = page(tr("Interface").upper())
+        lang = QComboBox()
+        lang.addItem(tr("Same as system"), "auto")
+        for code, name in i18n.LANGUAGES:
+            lang.addItem(name, code)
+        lang.setCurrentIndex(max(0, lang.findData(s.get("language"))))
+        lang.currentIndexChanged.connect(lambda i: (s.set("language", lang.itemData(i)), self._restart_note()))
+        row(v, tr("Language"), lang)
+        row(v, tr("Show the library at start"), toggle("show_library"))
+        row(v, tr("Hide the library while playing"), toggle("hide_library_on_play"))
+        row(v, tr("Fit the window to the video"), toggle("fit_window"), tr("Vertical video gets a narrow window, movies get no black bars"))
         v.addStretch(1)
 
-        self.note = QLabel("Некоторые изменения вступят в силу после перезапуска.")
+        self.note = QLabel(tr("Some changes take effect after a restart."))
         self.note.setStyleSheet(f"color:{T.ACCENT};")
         self.note.hide()
         lay_parent = self.layout()
@@ -586,7 +595,7 @@ class SettingsDialog(FramelessDialog):
         foot.setContentsMargins(20, 0, 18, 16)
         foot.addWidget(self.note)
         foot.addStretch(1)
-        done = QPushButton("Готово")
+        done = QPushButton(tr("Done"))
         done.setObjectName("accent")
         done.clicked.connect(self.accept)
         foot.addWidget(done)
@@ -598,7 +607,7 @@ class SettingsDialog(FramelessDialog):
 
 class StreamDialog(FramelessDialog):
     def __init__(self, win, text=""):
-        super().__init__("Открыть сетевой поток", win)
+        super().__init__(tr("Open network stream"), win)
         self.resize(520, 170)
         v = QVBoxLayout(self.content)
         v.setContentsMargins(18, 0, 18, 18)
@@ -608,9 +617,9 @@ class StreamDialog(FramelessDialog):
         v.addStretch(1)
         h = QHBoxLayout()
         h.addStretch(1)
-        c = QPushButton("Отмена")
+        c = QPushButton(tr("Cancel"))
         c.clicked.connect(self.reject)
-        o = QPushButton("Открыть")
+        o = QPushButton(tr("Open"))
         o.setObjectName("accent")
         o.clicked.connect(self.accept)
         o.setDefault(True)
@@ -621,7 +630,7 @@ class StreamDialog(FramelessDialog):
 
 class AboutDialog(FramelessDialog):
     def __init__(self, win):
-        super().__init__("О программе", win)
+        super().__init__(tr("About"), win)
         self.resize(420, 220)
         v = QVBoxLayout(self.content)
         v.setContentsMargins(18, 0, 18, 18)
@@ -632,17 +641,17 @@ class AboutDialog(FramelessDialog):
         h.addSpacing(12)
         import vlc
         t = QLabel(f"<b style='font-size:13pt'>{APP}</b><br>"
-                   f"<span style='color:{T.MUTED}'>Современный интерфейс поверх движка VLC<br>"
+                   f"<span style='color:{T.MUTED}'>{tr('A modern media player on the VLC engine')}<br>"
                    f"libVLC {vlc.libvlc_get_version().decode()}</span>")
         h.addWidget(t, 1)
         v.addLayout(h)
         v.addStretch(1)
-        ok = QPushButton("Закрыть")
+        ok = QPushButton(tr("Close"))
         ok.clicked.connect(self.accept)
         v.addWidget(ok, 0, Qt.AlignRight)
 
 
-# ── Главное окно ─────────────────────────────────────────────────────────
+# ── Main window ─────────────────────────────────────────────────────────
 class MainWindow(QWidget):
     def __init__(self, files):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Window)
@@ -658,7 +667,7 @@ class MainWindow(QWidget):
         self._lib_before_fs = False
 
         root = QVBoxLayout(self)
-        # Поля по краям — «ручки» для изменения размера: видео (окно libVLC) их не перекрывает.
+        # Margins at the edges are resize handles: the video (libVLC window) does not cover them.
         root.setContentsMargins(FRAME, FRAME, FRAME, FRAME)
         root.setSpacing(0)
         self.titlebar = TitleBar(self)
@@ -695,7 +704,7 @@ class MainWindow(QWidget):
         self.tracks_pop = TracksPopover(self)
         self.play_pop = PlaybackPopover(self)
 
-        # сигналы
+        # signals
         e = self.engine
         e.currentChanged.connect(self._on_current)
         e.stopped.connect(self._on_stopped)
@@ -736,7 +745,7 @@ class MainWindow(QWidget):
         if os.environ.get("VLCMODERN_SELFTEST"):
             QTimer.singleShot(int(os.environ.get("VLCMODERN_SELFTEST_DELAY", "8000")), self._selftest)
 
-    # ── самопроверка для сборок на GitHub Actions (Linux/macOS) ──────────────
+    # ── self-test for GitHub Actions builds (Linux/macOS) ──────────────
     def _selftest(self):
         e = self.engine
         self._st = {"platform": sys.platform, "state": str(e.mp.get_state()), "has_vout": e.mp.has_vout(),
@@ -762,19 +771,19 @@ class MainWindow(QWidget):
         except Exception as ex:
             self._st["screenshot_error"] = str(ex)
         Path(out).write_text(json.dumps(self._st, ensure_ascii=False, indent=1), encoding="utf-8")
-        self.close()   # выход тем же путём, что и по кнопке «Закрыть»
+        self.close()   # exit the same way as the Close button
 
-    # ── оконная механика (рамка нарисована нами) ───────────────────────────
+    # ── window mechanics (we draw the frame ourselves) ───────────────────────────
     def showEvent(self, e):
         super().showEvent(e)
         if not IS_WIN:
             return
-        # кнопки свёртывания у безрамочного окна — чтобы клик по панели задач сворачивал его
+        # minimize buttons on the frameless window, so a click on the taskbar minimizes it
         hwnd = int(self.winId())
         GWL_STYLE = -16
         style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
         ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | 0x00020000)  # WS_MINIMIZEBOX
-        # скруглённые углы Windows 11
+        # Windows 11 rounded corners
         try:
             pref = ctypes.c_int(2)
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), 4)
@@ -789,7 +798,7 @@ class MainWindow(QWidget):
                 HTTOPLEFT: E.TopEdge | E.LeftEdge, HTTOPRIGHT: E.TopEdge | E.RightEdge,
                 HTBOTTOMLEFT: E.BottomEdge | E.LeftEdge, HTBOTTOMRIGHT: E.BottomEdge | E.RightEdge}[ht]
 
-    # Linux/macOS: края окна тянем через Qt (на Windows — WM_NCHITTEST ниже)
+    # Linux/macOS: window edges are dragged through Qt (on Windows: WM_NCHITTEST below)
     def mouseMoveEvent(self, e):
         if not IS_WIN and not e.buttons():
             ht = self.edge_at(e.globalPosition().toPoint())
@@ -839,10 +848,10 @@ class MainWindow(QWidget):
                     lp = self.titlebar.mapFromGlobal(gpos)
                     if self.titlebar.rect().contains(lp) and self.titlebar.is_drag_area(self.titlebar.childAt(lp)):
                         return True, HTCAPTION
-            elif msg.message == 0x00A3:  # WM_NCLBUTTONDBLCLK по шапке
+            elif msg.message == 0x00A3:  # WM_NCLBUTTONDBLCLK on the title bar
                 self.toggle_maximize()
                 return True, 0
-            elif msg.message == 0x00A1 and msg.wParam == HTCAPTION and self._maxed:  # тянем развернутое окно
+            elif msg.message == 0x00A1 and msg.wParam == HTCAPTION and self._maxed:  # dragging a maximized window
                 gp = QCursor.pos()
                 geo = self._normal_geo or QRect(0, 0, 1240, 760)
                 frac = (gp.x() - self.x()) / max(1, self.width())
@@ -872,16 +881,16 @@ class MainWindow(QWidget):
         self._update_frame()
 
     def fit_to_video(self, vw, vh):
-        """Окно под форму видео: вертикальное — узкое и высокое, фильм — без чёрных полос."""
+        """Window shaped like the video: vertical video gets a tall narrow window, movies get no black bars."""
         if self._fs or self._maxed or self.isMinimized() or not self.store.get("fit_window"):
             return
         a = vw / vh
         scr = self.screen().availableGeometry()
-        cw = self.width() - self.stack.width()     # шапка, панели и рамка вокруг видео
+        cw = self.width() - self.stack.width()     # title bar, panels and frame around the video
         ch = self.height() - self.stack.height()
         maxw = int(scr.width() * 0.92) - cw
         maxh = int(scr.height() * 0.92) - ch
-        h = max(self.stack.height(), 360)          # размер, который выбрал пользователь, сохраняем по высоте
+        h = max(self.stack.height(), 360)          # keep the height the user chose
         w = h * a
         minw = self.minimumWidth() - cw
         if w < minw:
@@ -946,7 +955,7 @@ class MainWindow(QWidget):
         self._idle = 0
         self.video.unsetCursor()
 
-    # ── действия, меню, горячие клавиши ──────────────────────────────────
+    # ── actions, menus, shortcuts ──────────────────────────────────
     def _act(self, text, icon, shortcut, slot):
         a = QAction(T.qicon(icon), text, self)
         if shortcut:
@@ -958,20 +967,20 @@ class MainWindow(QWidget):
 
     def _build_actions(self):
         A = self._act
-        self.a_open = A("Открыть файл", "file", "Ctrl+O", self.open_file)
-        self.a_multi = A("Открыть несколько файлов", "files", "Ctrl+Shift+O", lambda: self.open_file(True))
-        self.a_dir = A("Открыть папку", "folder", "Ctrl+F", self.open_folder)
-        self.a_disc = A("Открыть диск", "disc", "Ctrl+D", self.open_disc)
-        self.a_net = A("Открыть сетевой поток", "network", "Ctrl+N", self.open_stream)
-        self.a_clip = A("Открыть ссылку из буфера", "link", "Ctrl+V", self.open_clipboard)
-        self.a_save = A("Сохранить очередь в файл", "save", "Ctrl+Y", self.save_playlist)
-        self.a_snap = A("Снимок кадра", "camera", "Shift+S", self.snapshot)
-        self.a_sub = A("Добавить субтитры", "subtitles", "", self.add_subtitle)
-        self.a_set = A("Настройки", "settings", "Ctrl+P", self.open_settings)
-        self.a_about = A("О программе", "info", "Shift+F1", lambda: AboutDialog(self).exec())
-        self.a_quit = A("Выход", "close", "Ctrl+Q", self.close)
-        A("Библиотека", "sidebar", "Ctrl+L", self.toggle_library)
-        A("Стоп", "close", "S", self.engine.stop)
+        self.a_open = A(tr("Open file"), "file", "Ctrl+O", self.open_file)
+        self.a_multi = A(tr("Open several files"), "files", "Ctrl+Shift+O", lambda: self.open_file(True))
+        self.a_dir = A(tr("Open folder"), "folder", "Ctrl+F", self.open_folder)
+        self.a_disc = A(tr("Open disc"), "disc", "Ctrl+D", self.open_disc)
+        self.a_net = A(tr("Open network stream"), "network", "Ctrl+N", self.open_stream)
+        self.a_clip = A(tr("Open link from clipboard"), "link", "Ctrl+V", self.open_clipboard)
+        self.a_save = A(tr("Save queue to a file"), "save", "Ctrl+Y", self.save_playlist)
+        self.a_snap = A(tr("Snapshot"), "camera", "Shift+S", self.snapshot)
+        self.a_sub = A(tr("Add subtitles"), "subtitles", "", self.add_subtitle)
+        self.a_set = A(tr("Settings"), "settings", "Ctrl+P", self.open_settings)
+        self.a_about = A(tr("About"), "info", "Shift+F1", lambda: AboutDialog(self).exec())
+        self.a_quit = A(tr("Quit"), "close", "Ctrl+Q", self.close)
+        A(tr("Library"), "sidebar", "Ctrl+L", self.toggle_library)
+        A(tr("Stop"), "close", "S", self.engine.stop)
 
         keys = {
             "Space": self.toggle_play, "K": self.toggle_play, "Media Play": self.toggle_play,
@@ -998,14 +1007,14 @@ class MainWindow(QWidget):
         m = styled_menu(self)
         for a in (self.a_open, self.a_multi, self.a_dir, self.a_disc, self.a_net, self.a_clip):
             m.addAction(a)
-        rec = m.addMenu(T.qicon("recent"), "Недавние")
+        rec = m.addMenu(T.qicon("recent"), tr("Recent"))
         rec.setWindowFlags(rec.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         rec.setAttribute(Qt.WA_TranslucentBackground)
         items = self.store.recent()[:12]
         for r in items:
             rec.addAction(r.get("title") or display_name(r["path"]), lambda p=r["path"]: self.play_files([p], 0))
         if not items:
-            rec.addAction("Пусто").setEnabled(False)
+            rec.addAction(tr("Empty")).setEnabled(False)
         m.addSeparator()
         for a in (self.a_save, self.a_snap, self.a_sub):
             m.addAction(a)
@@ -1025,11 +1034,11 @@ class MainWindow(QWidget):
     def context_menu(self, gpos):
         e = self.engine
         m = styled_menu(self)
-        m.addAction(T.qicon("pause" if e.is_playing() else "play"), "Пауза" if e.is_playing() else "Воспроизвести", self.toggle_play)
-        m.addAction(T.qicon("prev"), "Предыдущий", e.prev)
-        m.addAction(T.qicon("next"), "Следующий", e.next)
+        m.addAction(T.qicon("pause" if e.is_playing() else "play"), tr("Pause") if e.is_playing() else tr("Play"), self.toggle_play)
+        m.addAction(T.qicon("prev"), tr("Previous"), e.prev)
+        m.addAction(T.qicon("next"), tr("Next"), e.next)
         m.addSeparator()
-        m.addAction(T.qicon("fullscreen"), "Выйти из полноэкранного" if self._fs else "Во весь экран", self.toggle_fullscreen)
+        m.addAction(T.qicon("fullscreen"), tr("Exit full screen") if self._fs else tr("Full screen"), self.toggle_fullscreen)
         m.addAction(self.a_snap)
         m.addAction(self.a_sub)
         m.addSeparator()
@@ -1037,19 +1046,19 @@ class MainWindow(QWidget):
         m.addAction(self.a_set)
         m.exec(gpos)
 
-    # ── открытие ─────────────────────────────────────────────────────────
+    # ── opening ─────────────────────────────────────────────────────────
     def _media_filter(self):
         v = " ".join("*" + x for x in sorted(VIDEO_EXT))
         a = " ".join("*" + x for x in sorted(AUDIO_EXT))
         pl = " ".join("*" + x for x in sorted(PLAYLIST_EXT))
-        return f"Медиафайлы ({v} {a} {pl});;Видео ({v});;Аудио ({a});;Все файлы (*)"
+        return f"{tr('Media files')} ({v} {a} {pl});;{tr('Video')} ({v});;{tr('Audio')} ({a});;{tr('All files')} (*)"
 
     def open_file(self, multi=False):
         start = self.store.s.value("last_dir", os.path.expanduser("~"))
         if multi:
-            files, _ = QFileDialog.getOpenFileNames(self, "Открыть файлы", start, self._media_filter())
+            files, _ = QFileDialog.getOpenFileNames(self, tr("Open files"), start, self._media_filter())
         else:
-            f, _ = QFileDialog.getOpenFileName(self, "Открыть файл", start, self._media_filter())
+            f, _ = QFileDialog.getOpenFileName(self, tr("Open file"), start, self._media_filter())
             files = [f] if f else []
         if files:
             self.store.s.setValue("last_dir", str(Path(files[0]).parent))
@@ -1059,7 +1068,7 @@ class MainWindow(QWidget):
                 self.play_with_siblings(files[0])
 
     def play_with_siblings(self, path):
-        """Открыть файл и поставить в очередь остальные из той же папки — как серии сезона."""
+        """Open a file and queue the others from the same folder, like episodes of a season."""
         folder = Path(path).parent
         try:
             sib = sorted((str(p) for p in folder.iterdir() if p.is_file() and is_media(p.name)
@@ -1073,13 +1082,13 @@ class MainWindow(QWidget):
             self.play_files([path], 0)
 
     def open_folder(self):
-        d = QFileDialog.getExistingDirectory(self, "Открыть папку", self.store.s.value("last_dir", ""))
+        d = QFileDialog.getExistingDirectory(self, tr("Open folder"), self.store.s.value("last_dir", ""))
         if d:
             self.store.s.setValue("last_dir", d)
             self.library._play_folder(d)
 
     def open_disc(self):
-        d = QFileDialog.getExistingDirectory(self, "Выберите привод или папку DVD/Blu-ray", "")
+        d = QFileDialog.getExistingDirectory(self, tr("Choose a drive or a DVD/Blu-ray folder"), "")
         if d:
             self.play_files([f"dvd:///{d}"], 0)
 
@@ -1109,15 +1118,15 @@ class MainWindow(QWidget):
         cur = self.engine.current()
         start = str(Path(cur).parent) if cur and os.path.exists(cur) else ""
         exts = " ".join("*" + x for x in sorted(SUB_EXT))
-        f, _ = QFileDialog.getOpenFileName(self, "Файл субтитров", start, f"Субтитры ({exts});;Все файлы (*)")
+        f, _ = QFileDialog.getOpenFileName(self, tr("Subtitle file"), start, f"{tr('Subtitles')} ({exts});;{tr('All files')} (*)")
         if f and self.engine.add_subtitle(f):
-            self.engine.osd("Субтитры добавлены")
+            self.engine.osd(tr("Subtitles added"))
 
     def save_playlist(self):
         if not self.engine.queue:
-            self.toast("Очередь пуста")
+            self.toast(tr("The queue is empty"))
             return
-        f, _ = QFileDialog.getSaveFileName(self, "Сохранить очередь", "playlist.m3u8", "Плейлист (*.m3u8)")
+        f, _ = QFileDialog.getSaveFileName(self, tr("Save queue"), "playlist.m3u8", tr("Playlist") + " (*.m3u8)")
         if f:
             Path(f).write_text("#EXTM3U\n" + "\n".join(self.engine.queue) + "\n", encoding="utf-8")
 
@@ -1126,12 +1135,12 @@ class MainWindow(QWidget):
             return
         out = self.engine.snapshot()
         if out:
-            self.engine.osd("Снимок сохранён в «Изображения»")
+            self.engine.osd(tr("Snapshot saved to Pictures"))
 
     def open_settings(self):
         SettingsDialog(self).exec()
 
-    # ── управление воспроизведением ──────────────────────────────────────
+    # ── playback control ──────────────────────────────────────
     def toggle_play(self):
         if self.engine.current() is None:
             self.open_file()
@@ -1151,42 +1160,42 @@ class MainWindow(QWidget):
             self.toggle_mute()
         self.controls.vol.set_value(self.engine.volume)
         if osd:
-            self.engine.osd(f"Громкость {self.engine.volume}%", 900)
+            self.engine.osd(tr("Volume {v}%", v=self.engine.volume), 900)
 
     def toggle_mute(self):
         self.engine.set_muted(not self.engine.muted)
         self.controls.vol.muted = self.engine.muted
         self.controls.vol.update()
         self.controls.mute.set_icon("mute" if self.engine.muted else "volume")
-        self.engine.osd("Звук выключен" if self.engine.muted else f"Громкость {self.engine.volume}%", 900)
+        self.engine.osd(tr("Sound off") if self.engine.muted else tr("Volume {v}%", v=self.engine.volume), 900)
 
     def set_rate(self, r):
         self.engine.set_rate(r)
-        self.engine.osd(f"Скорость {r:g}×", 900)
+        self.engine.osd(tr("Speed {v}×", v=f"{r:g}"), 900)
         self.play_pop.sync()
 
     def cycle_subs(self):
-        tr = self.engine.spu_tracks()
-        if not tr:
+        tracks = self.engine.spu_tracks()
+        if not tracks:
             return
-        ids = [t for t, _ in tr]
+        ids = [t for t, _ in tracks]
         cur = self.engine.mp.video_get_spu()
         nxt = ids[(ids.index(cur) + 1) % len(ids)] if cur in ids else ids[0]
         self.engine.mp.video_set_spu(nxt)
-        name = dict(tr).get(nxt, "")
-        self.engine.osd("Субтитры: выкл" if nxt == -1 else f"Субтитры: {name}", 1200)
+        name = dict(tracks).get(nxt, "")
+        self.engine.osd(tr("Subtitles: off") if nxt == -1 else tr("Subtitles: {name}", name=name), 1200)
 
     def cycle_audio(self):
-        tr = self.engine.audio_tracks()
-        ids = [t for t, _ in tr if t != -1]
+        tracks = self.engine.audio_tracks()
+        ids = [t for t, _ in tracks if t != -1]
         if not ids:
             return
         cur = self.engine.mp.audio_get_track()
         nxt = ids[(ids.index(cur) + 1) % len(ids)] if cur in ids else ids[0]
         if self.engine.mix:
-            self.engine.set_mix(False)   # клавиша B — перебор по одной дорожке
+            self.engine.set_mix(False)   # the B key cycles through tracks one by one
         self.engine.set_active_audio([nxt])
-        self.engine.osd(f"Аудио: {dict(tr).get(nxt, '')}", 1200)
+        self.engine.osd(tr("Audio: {name}", name=dict(tracks).get(nxt, "")), 1200)
 
     def show_tracks(self, anchor):
         if self.tracks_pop.just_closed():
@@ -1204,14 +1213,14 @@ class MainWindow(QWidget):
     def shuffle_queue(self):
         if len(self.engine.queue) > 1:
             self.engine.shuffle()
-            self.engine.osd("Очередь перемешана", 1000)
+            self.engine.osd(tr("Queue shuffled"), 1000)
 
     def cycle_repeat(self):
         e = self.engine
-        e.repeat = {0: 2, 2: 1, 1: 0}[e.repeat]     # выкл. → вся очередь → один файл
+        e.repeat = {0: 2, 2: 1, 1: 0}[e.repeat]     # off -> whole queue -> one file
         self.controls.sync_repeat()
         self.play_pop.sync()
-        e.osd(("Повтор выключен", "Повтор: один файл", "Повтор: вся очередь")[e.repeat], 1000)
+        e.osd((tr("Repeat: off"), tr("Repeat: one file"), tr("Repeat: whole queue"))[e.repeat], 1000)
 
     def show_playback(self, anchor):
         if self.play_pop.just_closed():
@@ -1250,7 +1259,7 @@ class MainWindow(QWidget):
 
     def _section_changed(self, key):
         self.rail.set_current(key)
-        self.titlebar.set_crumb(SECTION_ICON[key], SECTION_TITLE[key])
+        self.titlebar.set_crumb(SECTION_ICON[key], tr(SECTION_TITLE[key]))
 
     def _show_osd(self, text, ms):
         if self.stack.currentWidget() is self.video and self.isVisible() and not self.isMinimized():
@@ -1267,7 +1276,7 @@ class MainWindow(QWidget):
             m = QMessageBox(QMessageBox.Warning, APP, text, QMessageBox.Ok, self)
             m.exec()
 
-    # ── состояние ────────────────────────────────────────────────────────
+    # ── state ────────────────────────────────────────────────────────
     def _on_current(self):
         self.stack.setCurrentWidget(self.video)
         self.titlebar.set_title(self.engine.title)
@@ -1326,7 +1335,7 @@ class MainWindow(QWidget):
                     self.floating.hide()
                     self.video.setCursor(Qt.BlankCursor)
 
-    # ── перетаскивание файлов ────────────────────────────────────────────
+    # ── drag and drop ────────────────────────────────────────────
     def dragEnterEvent(self, ev):
         if ev.mimeData().hasUrls() or ev.mimeData().hasText():
             ev.acceptProposedAction()
@@ -1346,12 +1355,12 @@ class MainWindow(QWidget):
         if subs and self.engine.current():
             for s in subs:
                 self.engine.add_subtitle(s)
-            self.engine.osd("Субтитры добавлены")
+            self.engine.osd(tr("Subtitles added"))
             return
         self.open_paths(paths)
 
     def open_paths(self, paths):
-        """Файлы/папки из перетаскивания или командной строки («Открыть с помощью»)."""
+        """Files/folders from drag and drop or the command line ("Open with")."""
         files = []
         for p in paths:
             if os.path.isdir(p):
@@ -1369,17 +1378,17 @@ class MainWindow(QWidget):
         self.engine.save_progress()
         self.engine._sync.stop()
         for mp in self.engine._players():
-            mp.audio_set_mute(True)   # сам процесс завершится в main() сразу после выхода из цикла
+            mp.audio_set_mute(True)   # the process itself ends in main() right after the event loop
         self.floating.close()
         super().closeEvent(ev)
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor(T.SURFACE))   # рамка того же цвета, что шапка и панель
+        p.fillRect(self.rect(), QColor(T.SURFACE))   # frame in the same color as the title bar and the bottom bar
 
 
 class _FileOpenFilter(QObject):
-    """macOS: «Открыть с помощью» и перетаскивание на значок в Dock приходят событием FileOpen."""
+    """macOS: "Open with" and drops on the Dock icon arrive as a FileOpen event."""
 
     def __init__(self, app, win):
         super().__init__(app)
@@ -1397,7 +1406,7 @@ class _FileOpenFilter(QObject):
 
 
 def linux_integrate():
-    """AppImage: значок в меню приложений и пункт «Открыть с помощью» для видео и музыки."""
+    """AppImage: an icon in the app menu and an "Open with" entry for video and music."""
     try:
         import install
         from engine import AUDIO_EXT, VIDEO_EXT  # noqa: F401
@@ -1413,11 +1422,11 @@ def linux_integrate():
                  "video/x-ms-wmv;video/mp2t;video/3gpp;video/ogg;audio/mpeg;audio/flac;audio/x-wav;audio/ogg;"
                  "audio/mp4;audio/aac;audio/x-matroska;audio/opus;")
         text = "\n".join([
-            "[Desktop Entry]", "Type=Application", "Name=Vorobix", "Comment=Современный медиаплеер",
+            "[Desktop Entry]", "Type=Application", "Name=Vorobix", "Comment=Modern media player",
             f"Exec=\"{os.environ['APPIMAGE']}\" %F", "Icon=vorobix", "Terminal=false",
             "Categories=AudioVideo;Player;Video;", f"MimeType={mimes}", ""])
         f = apps / "vorobix.desktop"
-        for old in (apps / "vlc-modern.desktop", icons / "vlc-modern.png"):   # прежнее название «VLC Modern»
+        for old in (apps / "vlc-modern.desktop", icons / "vlc-modern.png"):   # old name "VLC Modern"
             old.unlink(missing_ok=True)
         if not f.exists() or f.read_text(encoding="utf-8") != text:
             f.write_text(text, encoding="utf-8")
@@ -1426,12 +1435,12 @@ def linux_integrate():
 
 
 def setup_command(app) -> int:
-    """--register (вызывает установщик) и --uninstall («Удалить» в Параметрах Windows)."""
+    """--register (called by the installer) and --uninstall ("Uninstall" in Windows Settings)."""
     import install
     if "--register" in sys.argv:
         install.install(desktop_shortcut="--no-desktop" not in sys.argv)
-        # Прогрев: первый запуск движка после установки медленный (Windows проверяет новые файлы).
-        # Пусть это случится сейчас, под полоской установщика, а не когда человек открывает видео.
+        # Warm-up: the first engine start after install is slow (Windows scans the new files).
+        # Let it happen now, under the installer's progress bar, not when the person opens a video.
         try:
             Engine(Store())
         except Exception:
@@ -1439,20 +1448,20 @@ def setup_command(app) -> int:
         return 0
     quiet = "--quiet" in sys.argv
     if not quiet:
-        box = QMessageBox(QMessageBox.Question, "Удаление Vorobix",
-                          "Удалить Vorobix с этого компьютера?\n\n"
-                          "История просмотра и настройки сохранятся — на случай, если вы установите плеер снова.",
+        box = QMessageBox(QMessageBox.Question, tr("Uninstall Vorobix"),
+                          tr("Remove Vorobix from this computer?") + "\n\n" +
+                          tr("Your watch history and settings are kept in case you install it again."),
                           QMessageBox.Yes | QMessageBox.No)
         box.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
-        box.button(QMessageBox.Yes).setText("Удалить")
-        box.button(QMessageBox.No).setText("Отмена")
+        box.button(QMessageBox.Yes).setText(tr("Uninstall"))
+        box.button(QMessageBox.No).setText(tr("Cancel"))
         if box.exec() != QMessageBox.Yes:
             return 1
     install.uninstall()
     if install.FROZEN:
         install.remove_folder_after_exit()
     if not quiet:
-        done = QMessageBox(QMessageBox.Information, "Удаление Vorobix", "Vorobix удалён.", QMessageBox.Ok)
+        done = QMessageBox(QMessageBox.Information, tr("Uninstall Vorobix"), tr("Vorobix has been removed."), QMessageBox.Ok)
         done.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
         done.exec()
     return 0
@@ -1465,17 +1474,18 @@ def main():
         except Exception:
             pass
     elif not IS_MAC:
-        # libVLC рисует видео только в окно X11; в сеансе Wayland Qt пойдёт через XWayland.
+        # libVLC draws video only into X11 windows; in a Wayland session Qt goes through XWayland.
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
-    # Видео живёт в отдельном системном окне. Без этого флага Qt делает «родными» и соседние виджеты,
-    # и шапка перестаёт отвечать Windows, что за неё можно тянуть окно.
+    # The video lives in its own native window. Without this flag Qt makes the neighbor widgets native too,
+    # and the title bar stops telling Windows that the window can be dragged by it.
     QApplication.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings)
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
-    # Внутреннее имя осталось от прежнего названия «VLC Modern»: по нему лежат история и настройки.
+    # The internal name is from the old name "VLC Modern": history and settings are stored under it.
     app.setApplicationName("VLCModern")
     app.setOrganizationName("VLCModern")
     app.setStyle("Fusion")
+    i18n.set_language(Store().get("language"))
     pal = QPalette()
     for role, col in ((QPalette.Window, T.SURFACE), (QPalette.Base, T.ELEV), (QPalette.Text, T.TEXT),
                       (QPalette.WindowText, T.TEXT), (QPalette.Button, "#262626"), (QPalette.ButtonText, T.TEXT),
@@ -1495,8 +1505,8 @@ def main():
         app.installEventFilter(_FileOpenFilter(app, w))
     w.show()
     code = app.exec()
-    # libVLC иногда подвисает при сборке мусора на выходе — завершаемся сразу.
-    # (В собранной версии консоли нет и sys.stdout == None.)
+    # libVLC sometimes hangs in garbage collection at exit, so we quit at once.
+    # (The built version has no console and sys.stdout is None.)
     for stream in (sys.stdout, sys.stderr):
         if stream is not None:
             try:
@@ -1504,8 +1514,8 @@ def main():
             except Exception:
                 pass
     if IS_WIN:
-        # os._exit на Windows всё равно выгружает библиотеки (DLL_PROCESS_DETACH), пока потоки
-        # libVLC ещё работают, — отсюда падение при закрытии. TerminateProcess этого не делает.
+        # On Windows os._exit still unloads the DLLs (DLL_PROCESS_DETACH) while libVLC threads
+        # are running, which crashed on close. TerminateProcess does not do that.
         k32 = ctypes.windll.kernel32
         k32.TerminateProcess(ctypes.c_void_p(k32.GetCurrentProcess()), code)
     os._exit(code)

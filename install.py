@@ -1,14 +1,14 @@
-"""Ярлыки, «Открыть с помощью» и запись в «Установленных приложениях» для Vorobix.
+"""Shortcuts, "Open with" and the "Installed apps" entry for Vorobix.
 
-Из исходников:
-    .venv\\Scripts\\python.exe install.py              — зарегистрировать (можно повторять после переноса папки)
-    .venv\\Scripts\\python.exe install.py --uninstall  — убрать ярлыки и записи в реестре
+From source:
+    .venv\\Scripts\\python.exe install.py              - register (can be repeated after moving the folder)
+    .venv\\Scripts\\python.exe install.py --uninstall  - remove shortcuts and registry entries
 
-В собранной версии то же самое делают «Vorobix.exe --register» и «Vorobix.exe --uninstall»
-(их вызывают установщик и «Удалить» в Параметрах Windows).
+In the built version "Vorobix.exe --register" and "Vorobix.exe --uninstall" do the same
+(the installer and "Uninstall" in Windows Settings call them).
 
-Всё пишется только для текущего пользователя (HKCU), права администратора не нужны.
-Привязки «по умолчанию» не меняются: плеер просто появляется в списке «Открыть с помощью».
+Everything is written for the current user only (HKCU), no admin rights needed.
+Default apps are not changed: the player just appears in the "Open with" list.
 """
 import ctypes
 import math
@@ -18,23 +18,23 @@ import subprocess
 import sys
 
 try:
-    import winreg   # только Windows; иконку (make_icon) можно рисовать и на Linux/macOS
+    import winreg   # Windows only; the icon (make_icon) can also be drawn on Linux/macOS
 except ImportError:
     winreg = None
 from pathlib import Path
 
-FROZEN = getattr(sys, "frozen", False)      # собранная версия (Vorobix.exe)
+FROZEN = getattr(sys, "frozen", False)      # built version (Vorobix.exe)
 HERE = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
 PYTHONW = HERE / ".venv" / "Scripts" / "pythonw.exe"
 MAIN = HERE / "main.py"
 EXE = HERE / "Vorobix.exe"
 ICO = HERE / "assets" / "vorobix.ico"
-APP_EXE = "Vorobix.Player"          # ключ в HKCU\Software\Classes\Applications
+APP_EXE = "Vorobix.Player"          # key in HKCU\Software\Classes\Applications
 PROGID = "Vorobix.Media"
 NAME = "Vorobix"
 VERSION = "1.3.0"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vorobix"
-# Раньше программа называлась «VLC Modern»: эти записи и ярлыки убираются при установке Vorobix.
+# The program used to be called "VLC Modern": these entries and shortcuts are removed when Vorobix is installed.
 LEGACY_NAME = "VLC Modern"
 LEGACY_KEYS = (r"Software\Classes\VLCModern.Media", r"Software\Classes\Applications\VLCModern.Player",
                r"Software\Classes\Directory\shell\VLCModern.Play",
@@ -43,6 +43,7 @@ LEGACY_KEYS = (r"Software\Classes\VLCModern.Media", r"Software\Classes\Applicati
 if not FROZEN:
     sys.path.insert(0, str(HERE))
 from engine import VIDEO_EXT, AUDIO_EXT, PLAYLIST_EXT  # noqa: E402
+from i18n import tr  # noqa: E402
 
 EXTS = sorted(VIDEO_EXT | AUDIO_EXT | PLAYLIST_EXT)
 CLASSES = r"Software\Classes"
@@ -62,10 +63,10 @@ def start_menu_path() -> Path:
     return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
 
 
-# Логотип-воробей (как в theme.ICONS["logo"]) в координатах 24x24: оранжевая птица,
-# крыло — белый треугольник «играть».
-_BODY = (11.2, 14.3, 7.0, 5.0, -20)          # эллипс: центр, полуоси, поворот в градусах
-_HEAD = (16.3, 8.6, 4.0)                     # круг: центр, радиус
+# Sparrow logo (as in theme.ICONS["logo"]) in 24x24 coordinates: an orange bird,
+# its wing is a white "play" triangle.
+_BODY = (11.2, 14.3, 7.0, 5.0, -20)          # ellipse: center, half-axes, rotation in degrees
+_HEAD = (16.3, 8.6, 4.0)                     # circle: center, radius
 _EYE = (17.4, 7.9, 0.9)
 _TAIL = [(6.6, 12.4), (1.6, 9.0), (2.9, 12.2), (1.4, 13.9), (7.0, 16.4)]
 _BEAK = [(19.6, 7.3), (22.9, 8.9), (19.6, 10.3)]
@@ -105,10 +106,10 @@ def _in_ellipse(x, y, cx, cy, rx, ry, deg):
 
 
 def _sample(u, v):
-    """Цвет точки (u, v) в долях иконки [0..1]: RGBA."""
+    """Color of point (u, v) in icon fractions [0..1]: RGBA."""
     if not _in_rrect(u, v, 0, 0, 1, 1, 0.22):
         return (0, 0, 0, 0)
-    # логотип занимает 76% по центру
+    # the logo takes 76% in the middle
     x = (u - 0.12) / 0.76 * 24
     y = (v - 0.12) / 0.76 * 24
     if _in_circle(x, y, *_EYE):
@@ -192,7 +193,7 @@ def notify_shell():
 
 
 def _launch_target():
-    """(программа, аргументы, иконка для реестра, файл иконки для ярлыка)."""
+    """(program, arguments, icon for the registry, icon file for the shortcut)."""
     if FROZEN:
         return EXE, "", f'"{EXE}",0', EXE
     return PYTHONW, f'"{MAIN}"', f'"{ICO}",0', ICO
@@ -208,7 +209,7 @@ def make_shortcut(lnk: Path):
         "$s.Description=$env:DESC;$s.Save()"
     )
     env = dict(os.environ, LNK=str(lnk), TGT=str(target), ARG=args, WD=str(HERE), ICO=str(icon),
-               DESC="Медиаплеер на движке VLC")
+               DESC=tr("A modern media player on the VLC engine"))
     subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
                    env=env, check=True, creationflags=0x08000000)
 
@@ -218,7 +219,7 @@ def folder_size_kb(folder: Path) -> int:
 
 
 def remove_legacy():
-    """Убирает ярлыки и записи в реестре, оставшиеся от «VLC Modern» (старое название)."""
+    """Removes shortcuts and registry entries left from "VLC Modern" (the old name)."""
     for lnk in (desktop() / f"{LEGACY_NAME}.lnk", start_menu_path().with_name(f"{LEGACY_NAME}.lnk")):
         if lnk.exists():
             lnk.unlink()
@@ -231,25 +232,25 @@ def remove_legacy():
 def install(desktop_shortcut=True):
     if FROZEN:
         if not EXE.exists():
-            sys.exit("Не найден Vorobix.exe")
+            sys.exit("Vorobix.exe not found")
     else:
         if not PYTHONW.exists():
-            sys.exit("Сначала запустите «Vorobix.bat» один раз — он установит зависимости.")
+            sys.exit("Run Vorobix.bat once first: it installs the dependencies.")
         make_icon()
     remove_legacy()
     target, args, icon, _ = _launch_target()
     cmd = " ".join(x for x in (f'"{target}"', args, '"%1"') if x)
 
-    # ProgID: как открывать и какая иконка у файлов
+    # ProgID: how to open the files and which icon they have
     base = rf"{CLASSES}\{PROGID}"
-    set_value(base, "", "Медиафайл (Vorobix)")
-    set_value(base, "FriendlyTypeName", "Медиафайл (Vorobix)")
+    set_value(base, "", tr("Media file") + " (Vorobix)")
+    set_value(base, "FriendlyTypeName", tr("Media file") + " (Vorobix)")
     set_value(base + r"\DefaultIcon", "", icon)
     set_value(base + r"\shell\open", "FriendlyAppName", NAME)
     set_value(base + r"\shell\open", "Icon", icon)
     set_value(base + r"\shell\open\command", "", cmd)
 
-    # Applications: имя и иконка в списке «Открыть с помощью»
+    # Applications: name and icon in the "Open with" list
     app = rf"{CLASSES}\Applications\{APP_EXE}"
     set_value(app, "FriendlyAppName", NAME)
     set_value(app + r"\DefaultIcon", "", icon)
@@ -259,20 +260,20 @@ def install(desktop_shortcut=True):
         set_value(app + r"\SupportedTypes", ext, "")
         set_value(rf"{CLASSES}\{ext}\OpenWithProgids", PROGID, "")
 
-    # Папки: пункт «Воспроизвести в Vorobix» в контекстном меню
+    # Folders: a "Play in Vorobix" item in the context menu
     d = rf"{CLASSES}\Directory\shell\Vorobix.Play"
-    set_value(d, "", "Воспроизвести в Vorobix")
+    set_value(d, "", tr("Play in Vorobix"))
     set_value(d, "Icon", icon)
     set_value(d + r"\command", "", cmd)
 
-    # Ярлыки: меню «Пуск» всегда, рабочий стол — по желанию
+    # Shortcuts: Start menu always, desktop if wanted
     make_shortcut(start_menu_path())
     if desktop_shortcut:
         make_shortcut(shortcut_path())
     elif shortcut_path().exists():
         shortcut_path().unlink()
 
-    # «Установленные приложения» в Параметрах Windows — только у собранной версии
+    # "Installed apps" in Windows Settings: only for the built version
     if FROZEN:
         set_value(UNINSTALL_KEY, "DisplayName", NAME)
         set_value(UNINSTALL_KEY, "DisplayVersion", VERSION)
@@ -285,7 +286,7 @@ def install(desktop_shortcut=True):
             winreg.SetValueEx(k, "NoModify", 0, winreg.REG_DWORD, 1)
             winreg.SetValueEx(k, "NoRepair", 0, winreg.REG_DWORD, 1)
     notify_shell()
-    print(f"Готово: ярлыки и «Открыть с помощью» для {len(EXTS)} типов файлов.")
+    print(f"Done: shortcuts and \"Open with\" for {len(EXTS)} file types.")
 
 
 def uninstall():
@@ -299,11 +300,11 @@ def uninstall():
     delete_tree(rf"{CLASSES}\Directory\shell\Vorobix.Play")
     delete_tree(UNINSTALL_KEY)
     notify_shell()
-    print("Ярлыки и записи в реестре удалены.")
+    print("Shortcuts and registry entries removed.")
 
 
 def remove_folder_after_exit():
-    """Удаляет папку программы, когда этот процесс завершится (запущенный exe удалить нельзя)."""
+    """Deletes the program folder once this process ends (a running exe cannot be deleted)."""
     script = (
         f"$p=Get-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; if($p){{$p.WaitForExit(20000)}};"
         "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:TARGET_DIR) } | Stop-Process -Force;"
@@ -315,4 +316,6 @@ def remove_folder_after_exit():
 
 
 if __name__ == "__main__":
+    import i18n
+    i18n.set_language()
     uninstall() if "--uninstall" in sys.argv else install()
