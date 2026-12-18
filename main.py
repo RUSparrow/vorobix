@@ -556,7 +556,23 @@ class SettingsDialog(FramelessDialog):
         v.addStretch(1)
 
         v = page("ВОСПРОИЗВЕДЕНИЕ")
-        row(v, "Аппаратное декодирование", toggle("hw_decoding", True), "Меньше нагрузка на процессор")
+        hw = Toggle(s.get("hw_decoding"))
+        hw.toggled.connect(lambda on: (s.set("hw_decoding", on), win.engine.reset_video_mode()))
+        row(v, "Аппаратное декодирование", hw, "Меньше нагрузка на процессор")
+        mode = QPushButton("Подобрать заново")
+        mode.clicked.connect(lambda: (win.engine.reset_video_mode(), mode.setText("Подбираю…")))
+        mode_hint = QLabel()
+
+        def show_mode(name=None):
+            mode_hint.setText(f"Сейчас: {name or win.engine.video_mode()[1]}")
+        show_mode()
+        win.engine.videoModeChanged.connect(show_mode)
+        self.finished.connect(lambda *_: win.engine.videoModeChanged.disconnect(show_mode))
+        row(v, "Режим вывода видео", mode, "Если по краям видео появятся голубые полосы, плеер сам выберет другой режим")
+        mode_hint.setObjectName("muted")
+        mode_hint.setStyleSheet("font-size: 8.5pt;")
+        v.addWidget(mode_hint)
+        row(v, "Проверять края видео", toggle("video_check"), "Отключите, если режим меняется без причины")
         row(v, "Автоматически играть следующий файл", toggle("autoplay_next"))
         steps = [5, 10, 30]
         sg = Segmented(["5 с", "10 с", "30 с"], steps.index(s.get("seek_step")) if s.get("seek_step") in steps else 1)
@@ -683,13 +699,9 @@ class MainWindow(QWidget):
         self.osd = OsdWindow(self)
         self.engine.osdRequested.connect(self._show_osd)
 
-        wid = int(self.video.winId())
-        if IS_WIN:
-            self.engine.mp.set_hwnd(wid)
-        elif IS_MAC:
-            self.engine.mp.set_nsobject(wid)
-        else:
-            self.engine.mp.set_xwindow(wid)
+        self._attach_video()
+        self.engine.playerRecreated.connect(self._attach_video)
+        self.engine.grab_video = self._grab_video
         self.setMouseTracking(True)
 
         self.tracks_pop = TracksPopover(self)
@@ -736,6 +748,33 @@ class MainWindow(QWidget):
         if os.environ.get("VLCMODERN_SELFTEST"):
             QTimer.singleShot(int(os.environ.get("VLCMODERN_SELFTEST_DELAY", "8000")), self._selftest)
 
+    def _attach_video(self):
+        wid = int(self.video.winId())
+        if IS_WIN:
+            self.engine.mp.set_hwnd(wid)
+        elif IS_MAC:
+            self.engine.mp.set_nsobject(wid)
+        else:
+            self.engine.mp.set_xwindow(wid)
+
+    def _grab_video(self):
+        """Снимок области видео с экрана и где в нём лежит картинка — для проверки краёв."""
+        import videocheck
+        v = self.video
+        if not v.isVisible() or self.isMinimized():
+            return None, None
+        top_left = v.mapToGlobal(QPoint(0, 0))
+        scr = QGuiApplication.screenAt(top_left) or QGuiApplication.primaryScreen()
+        g = scr.geometry()
+        dpr = scr.devicePixelRatio()
+        img = scr.grabWindow(0, top_left.x() - g.x(), top_left.y() - g.y(), v.width(), v.height()).toImage()
+        try:
+            vw, vh = self.engine.mp.video_get_size(0) or (0, 0)
+        except Exception:
+            vw = vh = 0
+        return img, videocheck.picture_rect(img.width() or round(v.width() * dpr),
+                                            img.height() or round(v.height() * dpr), vw, vh)
+
     # ── самопроверка для сборок на GitHub Actions (Linux/macOS) ──────────────
     def _selftest(self):
         e = self.engine
@@ -757,6 +796,8 @@ class MainWindow(QWidget):
         self._st["mix_active"] = e.active_audio()
         self._st["companions_playing"] = [str(c["mp"].get_state()) for c in e._comps]
         self._st["time_ms_after"] = e.mp.get_time()
+        self._st["video_mode"] = e.video_mode()[0]
+        self._st["edge_check"] = e.last_edge_check
         try:
             QGuiApplication.primaryScreen().grabWindow(0).save(out + ".png")
         except Exception as ex:
