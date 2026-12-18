@@ -1,4 +1,4 @@
-# Сборка VLC Modern для Linux (AppImage) и macOS (.dmg) с самопроверкой. Android — android.yml.
+# Сборка Vorobix для Linux (AppImage) и macOS (.dmg) с самопроверкой. Android — android.yml.
 # Windows-установщик собирается локально: python build.py
 name: build
 
@@ -61,7 +61,7 @@ jobs:
             export APPIMAGE_EXTRACT_AND_RUN=1
             for v in wide vertical; do
               VLCMODERN_SELFTEST=/w/selftest-linux-$v.json timeout 60 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                ./dist/VLC-Modern-x86_64.AppImage /w/testmedia/$v.mp4 || echo "exit code $?"
+                ./dist/Vorobix-x86_64.AppImage /w/testmedia/$v.mp4 || echo "exit code $?"
               cat /w/selftest-linux-$v.json || echo "NO SELFTEST OUTPUT"
             done'
           python - <<'EOF'
@@ -79,7 +79,7 @@ jobs:
         with:
           name: linux
           path: |
-            dist/VLC-Modern-x86_64.AppImage
+            dist/Vorobix-x86_64.AppImage
             selftest-linux-*
 
   macos:
@@ -105,7 +105,7 @@ jobs:
         continue-on-error: true
         run: |
           # VLC со своим окном (интерфейс macosx): если и он пишет «Failure to create CGL context»,
-          # значит, у виртуальной машины GitHub просто нет OpenGL, а не ошибка VLC Modern.
+          # значит, у виртуальной машины GitHub просто нет OpenGL, а не ошибка Vorobix.
           # Видеовывод VLC на macOS (caopengllayer) просит у системы ускоренный OpenGL (kCGLPFAAccelerated = 73).
           python3 - <<'EOF'
           import ctypes
@@ -119,7 +119,7 @@ jobs:
           system_profiler SPDisplaysDataType | head -12
       - name: Self-test
         run: |
-          APP="build/macos/dist/VLC Modern.app/Contents/MacOS/VLC Modern"
+          APP="build/macos/dist/Vorobix.app/Contents/MacOS/Vorobix"
           ARCH=$(uname -m)
           for v in wide vertical; do
             VLCMODERN_SELFTEST="$PWD/selftest-macos-$ARCH-$v.json" "$APP" "$PWD/testmedia/$v.mp4" &

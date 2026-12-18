@@ -1,8 +1,12 @@
-# VLC Modern
+# Vorobix
 
 A modern-looking media player powered by the VLC engine — for Windows, Linux, macOS and Android.
 
 Современный медиаплеер на движке VLC — для Windows, Linux, macOS и Android.
+
+Formerly called *VLC Modern*. Vorobix is an independent project, not affiliated with VideoLAN; VLC is a trademark of VideoLAN.
+
+Раньше назывался *VLC Modern*. Vorobix — независимый проект, не связанный с VideoLAN; VLC — торговая марка VideoLAN.
 
 ## Download / Скачать
 
@@ -10,16 +14,16 @@ A modern-looking media player powered by the VLC engine — for Windows, Linux, 
 
 | System / Система | File / Файл | How to install / Как установить |
 |---|---|---|
-| Windows 10/11 | `VLC-Modern-Setup-….exe` | Run it and click **Install**. / Запустите и нажмите **«Установить»**. |
-| Linux (x86_64) | `VLC-Modern-x86_64.AppImage` | Make it executable and run: right-click → Properties → "Allow executing", or `chmod +x`. / Разрешите запуск (ПКМ → Свойства → «Разрешить запуск» или `chmod +x`) и откройте. |
-| macOS (Apple Silicon M1–M4) | `VLC-Modern-macOS-arm64.dmg` | Open, drag to Applications. First launch: right-click the app → **Open**. / Откройте, перетащите в «Программы». Первый запуск: ПКМ по приложению → **«Открыть»**. |
-| macOS (Intel) | `VLC-Modern-macOS-intel.dmg` | Same as above. / Так же, как выше. |
-| Android 8+ | `VLC-Modern-Android.apk` | Open the file on the phone and allow installing from this source. / Откройте файл на телефоне и разрешите установку из этого источника. |
+| Windows 10/11 | `Vorobix-Setup-….exe` | Run it and click **Install**. / Запустите и нажмите **«Установить»**. |
+| Linux (x86_64) | `Vorobix-x86_64.AppImage` | Make it executable and run: right-click → Properties → "Allow executing", or `chmod +x`. / Разрешите запуск (ПКМ → Свойства → «Разрешить запуск» или `chmod +x`) и откройте. |
+| macOS (Apple Silicon M1–M4) | `Vorobix-macOS-arm64.dmg` | Open, drag to Applications. First launch: right-click the app → **Open**. / Откройте, перетащите в «Программы». Первый запуск: ПКМ по приложению → **«Открыть»**. |
+| macOS (Intel) | `Vorobix-macOS-intel.dmg` | Same as above. / Так же, как выше. |
+| Android 8+ | `Vorobix-Android.apk` | Open the file on the phone and allow installing from this source. / Откройте файл на телефоне и разрешите установку из этого источника. |
 
 Nothing else is needed — the VLC engine is inside. / Больше ничего не нужно — движок VLC уже внутри.
 
-To uninstall on Windows: Settings → Apps → Installed apps → VLC Modern → Uninstall.
-Удалить в Windows: Параметры → Приложения → Установленные приложения → VLC Modern → Удалить.
+To uninstall on Windows: Settings → Apps → Installed apps → Vorobix → Uninstall.
+Удалить в Windows: Параметры → Приложения → Установленные приложения → Vorobix → Удалить.
 
 ---
 
@@ -29,7 +33,7 @@ To uninstall on Windows: Settings → Apps → Installed apps → VLC Modern →
 Run from source (needs Python 3.10+ and VLC 3.x 64-bit) / Запуск из исходников:
 
 ```powershell
-.\VLC Modern.bat
+.\Vorobix.bat
 ```
 
 Build the Windows installer / Сборка установщика Windows:

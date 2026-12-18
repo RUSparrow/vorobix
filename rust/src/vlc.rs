@@ -41,7 +41,7 @@ pub struct Player {
     pub dir: PathBuf,
 }
 
-/// Где искать VLC: папка `vlc` рядом с программой, затем установленный VLC Modern, затем обычный VLC.
+/// Где искать VLC: папка `vlc` рядом с программой, затем установленный Vorobix, затем обычный VLC.
 fn find_vlc() -> Option<PathBuf> {
     let mut c = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
@@ -50,7 +50,7 @@ fn find_vlc() -> Option<PathBuf> {
         }
     }
     if let Ok(la) = std::env::var("LOCALAPPDATA") {
-        c.push(Path::new(&la).join("Programs").join("VLC Modern").join("vlc"));
+        c.push(Path::new(&la).join("Programs").join("Vorobix").join("vlc"));
     }
     c.push(PathBuf::from(r"C:\Program Files\VideoLAN\VLC"));
     c.into_iter().find(|d| d.join("libvlc.dll").exists())

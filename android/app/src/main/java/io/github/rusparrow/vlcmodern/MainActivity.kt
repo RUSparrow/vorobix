@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { VlcModernTheme { Home() } }
+        setContent { VorobixTheme { Home() } }
     }
 
     private fun hasPerm() = ContextCompat.checkSelfPermission(this, mediaPerm) == PackageManager.PERMISSION_GRANTED
@@ -104,11 +104,11 @@ class MainActivity : ComponentActivity() {
         LazyColumn(Modifier.fillMaxSize().background(C.Bg).safeDrawingPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.ic_cone), null, Modifier.size(56.dp))
+                    Image(painterResource(R.drawable.ic_vorobix), null, Modifier.size(56.dp))
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text("Что посмотрим?", color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Text("VLC Modern", color = C.Muted, fontSize = 13.sp)
+                        Text("Vorobix", color = C.Muted, fontSize = 13.sp)
                     }
                 }
                 Button(onClick = { open.launch(arrayOf("video/*", "audio/*")) },

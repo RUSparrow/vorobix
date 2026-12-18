@@ -17,7 +17,7 @@ def _use_bundled_vlc():
     """В собранной версии движок VLC лежит рядом с программой (папка vlc).
 
     Windows: vlc/libvlc.dll рядом с exe. Linux (AppImage): vlc/lib/libvlc.so.5, пути к
-    зависимостям выставляет AppRun. macOS: VLC Modern.app/Contents/Frameworks/vlc/lib/libvlc.dylib.
+    зависимостям выставляет AppRun. macOS: Vorobix.app/Contents/Frameworks/vlc/lib/libvlc.dylib.
     """
     if not getattr(sys, "frozen", False):
         return

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.VlcModern" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Vorobix" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">@color/accent</item>
     </style>
-    <style name="Theme.VlcModern.Player" parent="Theme.VlcModern">
+    <style name="Theme.Vorobix.Player" parent="Theme.Vorobix">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>

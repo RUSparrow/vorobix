@@ -91,11 +91,14 @@ ICONS = {
     "home": '<path d="M4 10.5L12 4l8 6.5V19c0 .6-.4 1-1 1H5c-.6 0-1-.4-1-1z"/><path d="M10 20v-5.5h4V20"/>',
     "sliders": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     "brush": '<path d="M14.5 4.5l5 5-7.5 7.5-5-5z"/><path d="M7 12c-2 0-3 1.5-3 3.5 0 1.5-.5 2.5-1 3 2.5.5 6 0 6.5-3.5"/>',
+    # Воробей: оранжевая птица, крыло — белый треугольник «играть» (та же фигура в install.py и Android).
     "logo": (
-        '<path d="M9.7 2.8h4.6c.5 0 .9.3 1 .7l4.6 13.7H4.1L8.7 3.5c.1-.4.5-.7 1-.7z" fill="#ff8800" stroke="none"/>'
-        '<path d="M8.9 7.6h6.2l1.05 3.1H7.85z" fill="#ffffff" stroke="none"/>'
-        '<path d="M7.1 13h9.8l.95 2.9H6.15z" fill="#ffffff" stroke="none" opacity=".95"/>'
-        '<rect x="2.5" y="17.2" width="19" height="3.6" rx="1.2" fill="#ff8800" stroke="none"/>'
+        '<path d="M17.78 11.91A7 5 -20 1 0 4.62 16.69A7 5 -20 1 0 17.78 11.91z'
+        'M12.3 8.6a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z'
+        'M6.6 12.4L1.6 9 2.9 12.2 1.4 13.9 7 16.4z'
+        'M19.6 7.3v3l3.3 -1.4z" fill="#ff8800" stroke="none"/>'
+        '<path d="M9 11.1v6.2l5.3 -3.1z" fill="#ffffff" stroke="none"/>'
+        '<circle cx="17.4" cy="7.9" r=".9" fill="#1a1a1a" stroke="none"/>'
     ),
 }
 

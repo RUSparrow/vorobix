@@ -1,15 +1,15 @@
-"""Сборка «VLC Modern Setup.exe».
+"""Сборка «Vorobix Setup.exe».
 
     .venv\\Scripts\\python.exe build.py               — всё целиком
     .venv\\Scripts\\python.exe build.py --setup-only  — только установщик (после правок setup.py)
 
 1. Рисует иконку.
-2. PyInstaller собирает плеер в папку (VLC Modern.exe + библиотеки Python/Qt).
+2. PyInstaller собирает плеер в папку (Vorobix.exe + библиотеки Python/Qt).
 3. Рядом кладётся движок VLC (libvlc + плагины) из установленного VLC.
 4. Всё упаковывается в payload.zip, а он — внутрь установщика (setup.py).
 
 Нужны: установленный VLC 3.x (64-бит) и pip install pyinstaller в .venv.
-Результат: dist\\VLC Modern Setup.exe
+Результат: dist\\Vorobix Setup.exe
 """
 import os
 import shutil
@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 DIST = ROOT / "dist"
-APP = BUILD / "app" / "VLC Modern"
+APP = BUILD / "app" / "Vorobix"
 VLC_DIR = Path(os.environ.get("VLC_DIR", r"C:\Program Files\VideoLAN\VLC"))
 
 # Плагины VLC, которые встроенному плееру не нужны: собственный интерфейс VLC (Qt5, скины) и т. п.
@@ -43,7 +43,7 @@ def main():
         sys.exit(f"Не найден VLC в {VLC_DIR} (задайте путь переменной VLC_DIR)")
     setup_only = "--setup-only" in sys.argv and (BUILD / "payload.zip").exists()
     if setup_only:  # плеер не менялся — пересобрать только установщик
-        ico = BUILD / "vlc-modern.ico"
+        ico = BUILD / "vorobix.ico"
         return make_setup(ico)
     shutil.rmtree(BUILD, ignore_errors=True)
     BUILD.mkdir()
@@ -51,10 +51,10 @@ def main():
     print("1/4 Иконка", flush=True)
     sys.path.insert(0, str(ROOT))
     import install
-    ico = install.make_icon(BUILD / "vlc-modern.ico")
+    ico = install.make_icon(BUILD / "vorobix.ico")
 
     print("2/4 Плеер", flush=True)
-    pyinstaller("main.py", "--name", "VLC Modern", "--windowed", "--onedir", "--icon", ico,
+    pyinstaller("main.py", "--name", "Vorobix", "--windowed", "--onedir", "--icon", ico,
                 "--distpath", BUILD / "app", "--workpath", BUILD / "work", "--specpath", BUILD,
                 "--exclude-module", "tkinter",
                 "--exclude-module", "PySide6.QtWebEngineCore", "--exclude-module", "PySide6.QtQuick",
@@ -96,13 +96,13 @@ def make_setup(ico):
     payload = BUILD / "payload.zip"
     DIST.mkdir(exist_ok=True)
     sep = os.pathsep
-    pyinstaller("setup.py", "--name", "VLC Modern Setup", "--onefile", "--windowed", "--icon", ico,
+    pyinstaller("setup.py", "--name", "Vorobix Setup", "--onefile", "--windowed", "--icon", ico,
                 "--distpath", DIST, "--workpath", BUILD / "work-setup", "--specpath", BUILD,
                 "--add-data", f"{payload}{sep}.", "--add-data", f"{ico}{sep}.",
-                "--add-data", f"{BUILD / 'vlc-modern-256.png'}{sep}.",
+                "--add-data", f"{BUILD / 'vorobix-256.png'}{sep}.",
                 "--exclude-module", "PySide6", "--exclude-module", "vlc")
 
-    out = DIST / "VLC Modern Setup.exe"
+    out = DIST / "Vorobix Setup.exe"
     print(f"\nГотово: {out}  ({out.stat().st_size / 1024 / 1024:.0f} МБ)")
 
 

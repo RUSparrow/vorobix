@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "VLC Modern"
+rootProject.name = "Vorobix"
 include(":app")

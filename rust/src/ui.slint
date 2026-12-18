@@ -1,4 +1,4 @@
-// VLC Modern — прототип интерфейса на Slint. Палитра и иконки те же, что в theme.py.
+// Vorobix — прототип интерфейса на Slint. Палитра и иконки те же, что в theme.py.
 
 global Pal {
     out property <color> bg: #0e0e0e;
@@ -87,7 +87,7 @@ component Bar inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    in property <string> window-title: "VLC Modern (Rust)";
+    in property <string> window-title: "Vorobix (Rust)";
     title: window-title;
     background: Pal.bg;
     preferred-width: 1160px;
@@ -127,7 +127,7 @@ export component AppWindow inherits Window {
                     alignment: center;
                     spacing: 14px;
                     Text { text: "Что посмотрим?"; font-size: 24px; font-weight: 600; color: Pal.text; horizontal-alignment: center; }
-                    Text { text: "Прототип VLC Modern на Rust"; color: Pal.text2; horizontal-alignment: center; }
+                    Text { text: "Прототип Vorobix на Rust"; color: Pal.text2; horizontal-alignment: center; }
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {

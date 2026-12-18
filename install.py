@@ -1,16 +1,17 @@
-"""Ярлыки, «Открыть с помощью» и запись в «Установленных приложениях» для VLC Modern.
+"""Ярлыки, «Открыть с помощью» и запись в «Установленных приложениях» для Vorobix.
 
 Из исходников:
     .venv\\Scripts\\python.exe install.py              — зарегистрировать (можно повторять после переноса папки)
     .venv\\Scripts\\python.exe install.py --uninstall  — убрать ярлыки и записи в реестре
 
-В собранной версии то же самое делают «VLC Modern.exe --register» и «VLC Modern.exe --uninstall»
+В собранной версии то же самое делают «Vorobix.exe --register» и «Vorobix.exe --uninstall»
 (их вызывают установщик и «Удалить» в Параметрах Windows).
 
 Всё пишется только для текущего пользователя (HKCU), права администратора не нужны.
 Привязки «по умолчанию» не меняются: плеер просто появляется в списке «Открыть с помощью».
 """
 import ctypes
+import math
 import os
 import struct
 import subprocess
@@ -22,17 +23,22 @@ except ImportError:
     winreg = None
 from pathlib import Path
 
-FROZEN = getattr(sys, "frozen", False)      # собранная версия (VLC Modern.exe)
+FROZEN = getattr(sys, "frozen", False)      # собранная версия (Vorobix.exe)
 HERE = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
 PYTHONW = HERE / ".venv" / "Scripts" / "pythonw.exe"
 MAIN = HERE / "main.py"
-EXE = HERE / "VLC Modern.exe"
-ICO = HERE / "assets" / "vlc-modern.ico"
-APP_EXE = "VLCModern.Player"          # ключ в HKCU\Software\Classes\Applications
-PROGID = "VLCModern.Media"
-NAME = "VLC Modern"
+EXE = HERE / "Vorobix.exe"
+ICO = HERE / "assets" / "vorobix.ico"
+APP_EXE = "Vorobix.Player"          # ключ в HKCU\Software\Classes\Applications
+PROGID = "Vorobix.Media"
+NAME = "Vorobix"
 VERSION = "1.3.0"
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VLCModern"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vorobix"
+# Раньше программа называлась «VLC Modern»: эти записи и ярлыки убираются при установке Vorobix.
+LEGACY_NAME = "VLC Modern"
+LEGACY_KEYS = (r"Software\Classes\VLCModern.Media", r"Software\Classes\Applications\VLCModern.Player",
+               r"Software\Classes\Directory\shell\VLCModern.Play",
+               r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VLCModern")
 
 if not FROZEN:
     sys.path.insert(0, str(HERE))
@@ -56,11 +62,14 @@ def start_menu_path() -> Path:
     return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
 
 
-# Логотип-конус (как в theme.ICONS["logo"]) в координатах 24x24.
-_CONE = [(9.3, 2.8), (14.7, 2.8), (19.9, 17.2), (4.1, 17.2)]
-_STRIPES = [[(8.9, 7.6), (15.1, 7.6), (16.15, 10.7), (7.85, 10.7)],
-            [(7.1, 13.0), (16.9, 13.0), (17.85, 15.9), (6.15, 15.9)]]
-_BASE = (2.5, 17.2, 21.5, 20.8, 1.2)
+# Логотип-воробей (как в theme.ICONS["logo"]) в координатах 24x24: оранжевая птица,
+# крыло — белый треугольник «играть».
+_BODY = (11.2, 14.3, 7.0, 5.0, -20)          # эллипс: центр, полуоси, поворот в градусах
+_HEAD = (16.3, 8.6, 4.0)                     # круг: центр, радиус
+_EYE = (17.4, 7.9, 0.9)
+_TAIL = [(6.6, 12.4), (1.6, 9.0), (2.9, 12.2), (1.4, 13.9), (7.0, 16.4)]
+_BEAK = [(19.6, 7.3), (22.9, 8.9), (19.6, 10.3)]
+_WING = [(9.0, 11.1), (9.0, 17.3), (14.3, 14.2)]
 
 
 def _in_poly(x, y, poly):
@@ -83,6 +92,18 @@ def _in_rrect(x, y, x0, y0, x1, y1, r):
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
 
 
+def _in_circle(x, y, cx, cy, r):
+    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+
+
+def _in_ellipse(x, y, cx, cy, rx, ry, deg):
+    a = math.radians(deg)
+    dx, dy = x - cx, y - cy
+    u = dx * math.cos(a) + dy * math.sin(a)
+    v = -dx * math.sin(a) + dy * math.cos(a)
+    return (u / rx) ** 2 + (v / ry) ** 2 <= 1
+
+
 def _sample(u, v):
     """Цвет точки (u, v) в долях иконки [0..1]: RGBA."""
     if not _in_rrect(u, v, 0, 0, 1, 1, 0.22):
@@ -90,9 +111,12 @@ def _sample(u, v):
     # логотип занимает 76% по центру
     x = (u - 0.12) / 0.76 * 24
     y = (v - 0.12) / 0.76 * 24
-    if any(_in_poly(x, y, s) for s in _STRIPES):
+    if _in_circle(x, y, *_EYE):
+        return (26, 26, 26, 255)
+    if _in_poly(x, y, _WING):
         return (255, 255, 255, 255)
-    if _in_poly(x, y, _CONE) or _in_rrect(x, y, *_BASE):
+    if (_in_ellipse(x, y, *_BODY) or _in_circle(x, y, *_HEAD)
+            or _in_poly(x, y, _TAIL) or _in_poly(x, y, _BEAK)):
         return (255, 136, 0, 255)
     return (26, 26, 26, 255)
 
@@ -193,21 +217,33 @@ def folder_size_kb(folder: Path) -> int:
     return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) // 1024
 
 
+def remove_legacy():
+    """Убирает ярлыки и записи в реестре, оставшиеся от «VLC Modern» (старое название)."""
+    for lnk in (desktop() / f"{LEGACY_NAME}.lnk", start_menu_path().with_name(f"{LEGACY_NAME}.lnk")):
+        if lnk.exists():
+            lnk.unlink()
+    for ext in EXTS:
+        delete_value(rf"{CLASSES}\{ext}\OpenWithProgids", "VLCModern.Media")
+    for key in LEGACY_KEYS:
+        delete_tree(key)
+
+
 def install(desktop_shortcut=True):
     if FROZEN:
         if not EXE.exists():
-            sys.exit("Не найден VLC Modern.exe")
+            sys.exit("Не найден Vorobix.exe")
     else:
         if not PYTHONW.exists():
-            sys.exit("Сначала запустите «VLC Modern.bat» один раз — он установит зависимости.")
+            sys.exit("Сначала запустите «Vorobix.bat» один раз — он установит зависимости.")
         make_icon()
+    remove_legacy()
     target, args, icon, _ = _launch_target()
     cmd = " ".join(x for x in (f'"{target}"', args, '"%1"') if x)
 
     # ProgID: как открывать и какая иконка у файлов
     base = rf"{CLASSES}\{PROGID}"
-    set_value(base, "", "Медиафайл (VLC Modern)")
-    set_value(base, "FriendlyTypeName", "Медиафайл (VLC Modern)")
+    set_value(base, "", "Медиафайл (Vorobix)")
+    set_value(base, "FriendlyTypeName", "Медиафайл (Vorobix)")
     set_value(base + r"\DefaultIcon", "", icon)
     set_value(base + r"\shell\open", "FriendlyAppName", NAME)
     set_value(base + r"\shell\open", "Icon", icon)
@@ -223,9 +259,9 @@ def install(desktop_shortcut=True):
         set_value(app + r"\SupportedTypes", ext, "")
         set_value(rf"{CLASSES}\{ext}\OpenWithProgids", PROGID, "")
 
-    # Папки: пункт «Воспроизвести в VLC Modern» в контекстном меню
-    d = rf"{CLASSES}\Directory\shell\VLCModern.Play"
-    set_value(d, "", "Воспроизвести в VLC Modern")
+    # Папки: пункт «Воспроизвести в Vorobix» в контекстном меню
+    d = rf"{CLASSES}\Directory\shell\Vorobix.Play"
+    set_value(d, "", "Воспроизвести в Vorobix")
     set_value(d, "Icon", icon)
     set_value(d + r"\command", "", cmd)
 
@@ -260,7 +296,7 @@ def uninstall():
         delete_value(rf"{CLASSES}\{ext}\OpenWithProgids", PROGID)
     delete_tree(rf"{CLASSES}\{PROGID}")
     delete_tree(rf"{CLASSES}\Applications\{APP_EXE}")
-    delete_tree(rf"{CLASSES}\Directory\shell\VLCModern.Play")
+    delete_tree(rf"{CLASSES}\Directory\shell\Vorobix.Play")
     delete_tree(UNINSTALL_KEY)
     notify_shell()
     print("Ярлыки и записи в реестре удалены.")

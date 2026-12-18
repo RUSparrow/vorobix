@@ -48,8 +48,8 @@ jobs:
           ./gradlew assembleDebug assembleRelease --no-daemon --console=plain
           rm -f "$RUNNER_TEMP/release.jks"
           mkdir -p ../out-apk
-          cp app/build/outputs/apk/release/app-release.apk ../out-apk/VLC-Modern-Android.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../out-apk/VLC-Modern-Android.apk | head -3
+          cp app/build/outputs/apk/release/app-release.apk ../out-apk/Vorobix-Android.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../out-apk/Vorobix-Android.apk | head -3
       - uses: actions/download-artifact@v4
         with: { name: testmedia, path: testmedia }
       - name: Free disk space for the emulator
@@ -96,4 +96,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-release-apk
-          path: out-apk/VLC-Modern-Android.apk
+          path: out-apk/Vorobix-Android.apk

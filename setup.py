@@ -1,12 +1,12 @@
-"""Установщик VLC Modern: одна кнопка — распаковать, зарегистрировать, запустить.
+"""Установщик Vorobix: одна кнопка — распаковать, зарегистрировать, запустить.
 
-Собирается build.py в «VLC Modern Setup.exe» вместе с архивом payload.zip
+Собирается build.py в «Vorobix Setup.exe» вместе с архивом payload.zip
 (готовый плеер + движок VLC). Python и VLC на компьютере не нужны.
-Права администратора не нужны: ставится в %LOCALAPPDATA%\\Programs\\VLC Modern.
+Права администратора не нужны: ставится в %LOCALAPPDATA%\\Programs\\Vorobix.
 
-    "VLC Modern Setup.exe"            — окно установщика
-    "VLC Modern Setup.exe" /S         — тихая установка (с ярлыком на рабочем столе)
-    "VLC Modern Setup.exe" /S /NODESKTOP
+    "Vorobix Setup.exe"            — окно установщика
+    "Vorobix Setup.exe" /S         — тихая установка (с ярлыком на рабочем столе)
+    "Vorobix Setup.exe" /S /NODESKTOP
 """
 import os
 import shutil
@@ -18,9 +18,12 @@ import time
 import zipfile
 from pathlib import Path
 
-NAME = "VLC Modern"
+NAME = "Vorobix"
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / NAME
 EXE = TARGET / f"{NAME}.exe"
+# Папка прежней версии, когда программа называлась «VLC Modern». Удаляется при установке Vorobix;
+# история и настройки хранятся отдельно и не теряются.
+LEGACY_TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "VLC Modern"
 PLUGIN_MTIME = 1735689600   # та же константа в build.py (дата плагинов в кэше VLC)
 
 BG, PANEL, TEXT, MUTED, ACCENT, ACCENT_HI, TRACK = (
@@ -41,12 +44,12 @@ def clean_env():
     return env
 
 
-def running_from_target():
+def running_from_target(folder=TARGET):
     """Процессы, запущенные из папки установки (их нужно закрыть перед заменой файлов)."""
     ps = ("Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:T, 'OrdinalIgnoreCase') } "
           "| ForEach-Object { $_.Id }")
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
-                       text=True, env=dict(os.environ, T=str(TARGET) + "\\"), creationflags=0x08000000)
+                       text=True, env=dict(os.environ, T=str(folder) + "\\"), creationflags=0x08000000)
     return [int(x) for x in r.stdout.split() if x.strip().isdigit()]
 
 
@@ -62,16 +65,27 @@ def _force_remove(func, path, _exc):
     func(path)
 
 
-def clear_target():
-    if not TARGET.exists():
+def clear_target(folder=TARGET):
+    if not folder.exists():
         return
     for attempt in range(5):
         try:
-            shutil.rmtree(TARGET, onexc=_force_remove)
+            shutil.rmtree(folder, onexc=_force_remove)
             return
         except OSError:
             time.sleep(0.6)
-    shutil.rmtree(TARGET, onexc=_force_remove)
+    shutil.rmtree(folder, onexc=_force_remove)
+
+
+def remove_legacy_install():
+    """Удаляет программу со старым названием «VLC Modern» (её ярлыки и записи в реестре убирает --register)."""
+    if not LEGACY_TARGET.exists():
+        return
+    try:
+        stop_processes(running_from_target(LEGACY_TARGET))
+        clear_target(LEGACY_TARGET)
+    except OSError:
+        pass   # не получилось — не мешаем установке, старая папка просто останется
 
 
 def do_install(progress, desktop=True):
@@ -98,6 +112,7 @@ def do_install(progress, desktop=True):
     r = subprocess.run(args, cwd=str(TARGET), env=clean_env(), timeout=120)
     if r.returncode != 0:
         raise RuntimeError(f"Регистрация завершилась с кодом {r.returncode}")
+    remove_legacy_install()
     progress(1.0, "Готово")
 
 
@@ -118,7 +133,7 @@ def gui():
     root.configure(bg=BG)
     root.resizable(False, False)
     try:
-        root.iconbitmap(default=str(resource("vlc-modern.ico")))
+        root.iconbitmap(default=str(resource("vorobix.ico")))
     except tk.TclError:
         pass
     W, H = 560, 380
@@ -138,7 +153,7 @@ def gui():
     c = tk.Canvas(root, width=W, height=H, bg=BG, highlightthickness=0)
     c.pack(fill="both", expand=True)
 
-    logo = tk.PhotoImage(file=str(resource("vlc-modern-256.png"))).subsample(3)  # ~85px
+    logo = tk.PhotoImage(file=str(resource("vorobix-256.png"))).subsample(3)  # ~85px
     c.create_image(W // 2, 78, image=logo)
     c.create_text(W // 2, 150, text=NAME, fill=TEXT, font=(font, 20, "bold"))
     c.create_text(W // 2, 180, text="Современный медиаплеер на движке VLC", fill=MUTED, font=(font, 10))
@@ -196,7 +211,7 @@ def gui():
             state["mode"] = "ready"
             set_button("Повторить")
             return
-        c.itemconfigure(status, text="VLC Modern установлен — ярлык в меню «Пуск»", fill=TEXT)
+        c.itemconfigure(status, text="Vorobix установлен — ярлык в меню «Пуск»", fill=TEXT)
         state["mode"] = "done"
         set_button("Запустить")
 
@@ -217,7 +232,7 @@ def gui():
         pids = running_from_target()
         if pids:
             if not messagebox.askokcancel(f"Установка {NAME}",
-                                          "VLC Modern сейчас открыт. Закрыть его и продолжить установку?",
+                                          "Vorobix сейчас открыт. Закрыть его и продолжить установку?",
                                           parent=root):
                 return
             stop_processes(pids)

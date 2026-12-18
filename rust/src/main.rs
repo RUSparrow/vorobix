@@ -1,4 +1,4 @@
-//! VLC Modern — прототип оболочки на Rust (Windows).
+//! Vorobix — прототип оболочки на Rust (Windows).
 //!
 //! Интерфейс — Slint, видео — тот же libVLC, что и у основной версии на Python.
 //! libVLC рисует в дочернее окно Win32, которое закрывает верхнюю часть окна над панелью кнопок.
@@ -45,7 +45,7 @@ fn main_hwnd(app: &AppWindow) -> Option<HWND> {
 
 /// Чёрное дочернее окно под видео. libVLC создаёт внутри него своё окно и рисует туда.
 unsafe fn create_video_child(parent: HWND) -> HWND {
-    let class = wstr("VlcModernVideo");
+    let class = wstr("VorobixVideo");
     let hinst = GetModuleHandleW(std::ptr::null());
     let wc = WNDCLASSW {
         style: 0,
@@ -76,7 +76,7 @@ fn main() {
     let player = match vlc::Player::new() {
         Ok(p) => Rc::new(p),
         Err(e) => {
-            rfd::MessageDialog::new().set_title("VLC Modern").set_description(&e).show();
+            rfd::MessageDialog::new().set_title("Vorobix").set_description(&e).show();
             return;
         }
     };
@@ -96,7 +96,7 @@ fn main() {
             unsafe { ShowWindow(child.get(), SW_SHOW) };
             player.open(&p);
             if let Some(name) = p.file_name() {
-                app.set_window_title(format!("{} — VLC Modern (Rust)", name.to_string_lossy()).into());
+                app.set_window_title(format!("{} — Vorobix (Rust)", name.to_string_lossy()).into());
             }
         }
     };

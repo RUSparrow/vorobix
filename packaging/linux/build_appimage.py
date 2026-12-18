@@ -1,4 +1,4 @@
-"""Сборка VLC-Modern-x86_64.AppImage (запускается на Ubuntu 22.04, см. .github/workflows/build.yml).
+"""Сборка Vorobix-x86_64.AppImage (запускается на Ubuntu 22.04, см. .github/workflows/build.yml).
 
 Нужны: apt install vlc libvlc-dev libxcb-cursor0 (+ всё, что ставит workflow) и pip install -r requirements.txt pyinstaller.
 
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build" / "linux"
 APPDIR = BUILD / "AppDir"
-APP = APPDIR / "opt" / "vlc-modern"
+APP = APPDIR / "opt" / "vorobix"
 LIBDIR = Path("/usr/lib/x86_64-linux-gnu")
 VLC_PRIV = LIBDIR / "vlc"
 SKIP_PLUGINS = {"gui", "control", "visualization"}
@@ -67,17 +67,17 @@ def main():
     BUILD.mkdir(parents=True)
     sys.path.insert(0, str(ROOT))
     import install
-    icon = BUILD / "vlc-modern.png"
+    icon = BUILD / "vorobix.png"
     icon.write_bytes(install._png(256))
 
     print("1/4 Плеер (PyInstaller)", flush=True)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
-        str(ROOT / "main.py"), "--name", "vlc-modern", "--windowed", "--onedir",
+        str(ROOT / "main.py"), "--name", "vorobix", "--windowed", "--onedir",
         "--distpath", BUILD / "dist", "--workpath", BUILD / "work", "--specpath", BUILD,
         "--exclude-module", "tkinter", "--exclude-module", "PySide6.QtQuick", "--exclude-module", "PySide6.QtQml",
         "--exclude-module", "PySide6.QtPdf", "--exclude-module", "PySide6.QtWebEngineCore", cwd=ROOT)
     APP.parent.mkdir(parents=True)
-    shutil.copytree(BUILD / "dist" / "vlc-modern", APP, symlinks=True)
+    shutil.copytree(BUILD / "dist" / "vorobix", APP, symlinks=True)
 
     print("2/4 Движок VLC", flush=True)
     vlib = APP / "vlc" / "lib"
@@ -128,23 +128,23 @@ def main():
     (APPDIR / "AppRun").write_text(
         "#!/bin/sh\n"
         'HERE="$(dirname "$(readlink -f "$0")")"\n'
-        'export LD_LIBRARY_PATH="$HERE/opt/vlc-modern/vlc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-        'export VLC_PLUGIN_PATH="$HERE/opt/vlc-modern/vlc/plugins"\n'
-        'export VLC_DATA_PATH="$HERE/opt/vlc-modern/vlc"\n'
+        'export LD_LIBRARY_PATH="$HERE/opt/vorobix/vlc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+        'export VLC_PLUGIN_PATH="$HERE/opt/vorobix/vlc/plugins"\n'
+        'export VLC_DATA_PATH="$HERE/opt/vorobix/vlc"\n'
         '# видео libVLC рисует только в окно X11 (в Wayland — через XWayland)\n'
         'export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"\n'
-        'exec "$HERE/opt/vlc-modern/vlc-modern" "$@"\n', encoding="utf-8")
+        'exec "$HERE/opt/vorobix/vorobix" "$@"\n', encoding="utf-8")
     (APPDIR / "AppRun").chmod(0o755)
-    shutil.copy2(icon, APPDIR / "vlc-modern.png")
-    (APPDIR / "vlc-modern.desktop").write_text(
-        "[Desktop Entry]\nType=Application\nName=VLC Modern\nComment=Modern media player\n"
-        "Exec=vlc-modern %F\nIcon=vlc-modern\nTerminal=false\nCategories=AudioVideo;Player;Video;\n"
+    shutil.copy2(icon, APPDIR / "vorobix.png")
+    (APPDIR / "vorobix.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Vorobix\nComment=Modern media player\n"
+        "Exec=vorobix %F\nIcon=vorobix\nTerminal=false\nCategories=AudioVideo;Player;Video;\n"
         "MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;audio/mpeg;audio/flac;\n",
         encoding="utf-8")
     tool = BUILD / "appimagetool"
     urllib.request.urlretrieve(APPIMAGETOOL_URL, tool)
     tool.chmod(0o755)
-    out = ROOT / "dist" / "VLC-Modern-x86_64.AppImage"
+    out = ROOT / "dist" / "Vorobix-x86_64.AppImage"
     out.parent.mkdir(exist_ok=True)
     run(tool, "--appimage-extract-and-run", "--no-appstream", APPDIR, out, env={**os.environ, "ARCH": "x86_64"})
     print(f"\nГотово: {out}  ({out.stat().st_size / 1024 / 1024:.0f} МБ)", flush=True)

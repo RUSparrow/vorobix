@@ -1,4 +1,4 @@
-"""Сборка «VLC Modern.app» и VLC-Modern-macOS-<arch>.dmg (запускается на macOS, см. .github/workflows/build.yml).
+"""Сборка «Vorobix.app» и Vorobix-macOS-<arch>.dmg (запускается на macOS, см. .github/workflows/build.yml).
 
 Нужны: brew install --cask vlc (из него берётся движок) и pip install -r requirements.txt pyinstaller pillow.
 
@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build" / "macos"
 VLC_APP = Path(os.environ.get("VLC_APP", "/Applications/VLC.app"))
-NAME = "VLC Modern"
+NAME = "Vorobix"
 
 VIDEO_UTI = ["public.movie", "public.mpeg-4", "public.avi", "com.apple.quicktime-movie", "public.mpeg",
              "org.matroska.mkv", "org.webmproject.webm"]
@@ -39,7 +39,7 @@ def main():
     import install
     sys.path.insert(0, str(ROOT))
     from engine import AUDIO_EXT, VIDEO_EXT
-    png = BUILD / "vlc-modern.png"
+    png = BUILD / "vorobix.png"
     png.write_bytes(install._png(256))
     version = install.VERSION
 
@@ -100,7 +100,7 @@ def main():
     stage.mkdir()
     shutil.copytree(app, stage / app.name, symlinks=True)
     os.symlink("/Applications", stage / "Applications")
-    out = ROOT / "dist" / f"VLC-Modern-macOS-{arch}.dmg"
+    out = ROOT / "dist" / f"Vorobix-macOS-{arch}.dmg"
     out.parent.mkdir(exist_ok=True)
     out.unlink(missing_ok=True)
     run("hdiutil", "create", "-volname", NAME, "-srcfolder", stage, "-ov", "-format", "UDZO", out)

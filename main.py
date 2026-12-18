@@ -1,4 +1,4 @@
-"""VLC Modern — современная оболочка над движком VLC (libVLC)."""
+"""Vorobix — современная оболочка над движком VLC (libVLC)."""
 import ctypes
 import os
 import sys
@@ -20,7 +20,7 @@ from library import SECTION_ICON, SECTION_TITLE, HomePage, LibraryPanel, Rail, s
 from widgets import (FramelessDialog, IconButton, OptionRow, PlayButton, Popover, SeekBar, Segmented, Toggle,
                      VolumeBar, fmt_time, hline, section_label)
 
-APP = "VLC Modern"
+APP = "Vorobix"
 WM_NCHITTEST = 0x0084
 HTCAPTION, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT = 2, 10, 11, 12, 13, 14, 15, 16, 17
 HTTRANSPARENT = -1
@@ -1406,17 +1406,19 @@ def linux_integrate():
         icons = home / ".local" / "share" / "icons" / "hicolor" / "256x256" / "apps"
         apps.mkdir(parents=True, exist_ok=True)
         icons.mkdir(parents=True, exist_ok=True)
-        icon = icons / "vlc-modern.png"
+        icon = icons / "vorobix.png"
         if not icon.exists():
             icon.write_bytes(install._png(256))
         mimes = ("video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/x-flv;"
                  "video/x-ms-wmv;video/mp2t;video/3gpp;video/ogg;audio/mpeg;audio/flac;audio/x-wav;audio/ogg;"
                  "audio/mp4;audio/aac;audio/x-matroska;audio/opus;")
         text = "\n".join([
-            "[Desktop Entry]", "Type=Application", "Name=VLC Modern", "Comment=Современный медиаплеер",
-            f"Exec=\"{os.environ['APPIMAGE']}\" %F", "Icon=vlc-modern", "Terminal=false",
+            "[Desktop Entry]", "Type=Application", "Name=Vorobix", "Comment=Современный медиаплеер",
+            f"Exec=\"{os.environ['APPIMAGE']}\" %F", "Icon=vorobix", "Terminal=false",
             "Categories=AudioVideo;Player;Video;", f"MimeType={mimes}", ""])
-        f = apps / "vlc-modern.desktop"
+        f = apps / "vorobix.desktop"
+        for old in (apps / "vlc-modern.desktop", icons / "vlc-modern.png"):   # прежнее название «VLC Modern»
+            old.unlink(missing_ok=True)
         if not f.exists() or f.read_text(encoding="utf-8") != text:
             f.write_text(text, encoding="utf-8")
     except Exception:
@@ -1437,8 +1439,8 @@ def setup_command(app) -> int:
         return 0
     quiet = "--quiet" in sys.argv
     if not quiet:
-        box = QMessageBox(QMessageBox.Question, "Удаление VLC Modern",
-                          "Удалить VLC Modern с этого компьютера?\n\n"
+        box = QMessageBox(QMessageBox.Question, "Удаление Vorobix",
+                          "Удалить Vorobix с этого компьютера?\n\n"
                           "История просмотра и настройки сохранятся — на случай, если вы установите плеер снова.",
                           QMessageBox.Yes | QMessageBox.No)
         box.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
@@ -1450,7 +1452,7 @@ def setup_command(app) -> int:
     if install.FROZEN:
         install.remove_folder_after_exit()
     if not quiet:
-        done = QMessageBox(QMessageBox.Information, "Удаление VLC Modern", "VLC Modern удалён.", QMessageBox.Ok)
+        done = QMessageBox(QMessageBox.Information, "Удаление Vorobix", "Vorobix удалён.", QMessageBox.Ok)
         done.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
         done.exec()
     return 0
@@ -1459,7 +1461,7 @@ def setup_command(app) -> int:
 def main():
     if IS_WIN:
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VLCModern.Player")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Vorobix.Player")
         except Exception:
             pass
     elif not IS_MAC:
@@ -1470,6 +1472,7 @@ def main():
     QApplication.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings)
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    # Внутреннее имя осталось от прежнего названия «VLC Modern»: по нему лежат история и настройки.
     app.setApplicationName("VLCModern")
     app.setOrganizationName("VLCModern")
     app.setStyle("Fusion")

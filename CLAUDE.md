@@ -1,6 +1,6 @@
-# VLC Modern — notes for Claude
+# Vorobix — notes for Claude
 
-A modern-looking media player on the VLC engine (libVLC). The owner writes in Russian; UI strings are Russian;
+Vorobix (formerly "VLC Modern") is a modern-looking media player on the VLC engine (libVLC). The owner writes in Russian; UI strings are Russian;
 release notes and README are bilingual (EN + RU) and simple ("download the installer, click Install").
 
 Repo: https://github.com/RUSparrow/vlc-modern (private for now). License GPL-3.0-or-later; bundled third-party
@@ -16,11 +16,18 @@ components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches 
 | widgets.py, theme.py | drawn widgets, palette, SVG icons |
 | install.py | Windows registration (HKCU): shortcuts, Open with, Uninstall entry; also draws the icon |
 | setup.py | Windows one-click installer (tkinter), embeds payload.zip |
-| build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC -> dist\VLC Modern Setup.exe |
+| build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC -> dist\Vorobix Setup.exe |
 | packaging/linux/build_appimage.py | AppImage with libVLC + plugins + deps from Ubuntu 22.04 |
 | packaging/macos/build_app.py | .app + .dmg with libVLC from VLC.app (brew cask) |
 
 Things that were hard to find:
+- The rename from "VLC Modern" to Vorobix kept every internal id that user data or updates depend on: Android
+  applicationId/package io.github.rusparrow.vlcmodern and key alias vlcmodern (a new id would be a different app),
+  the macOS bundle id, Qt application/organization name "VLCModern" (settings and history live under it) and
+  the VLCMODERN_SELFTEST variable. install.remove_legacy() and setup.remove_legacy_install() clean up the old
+  Windows shortcuts, registry keys and %LOCALAPPDATA%\Programs\VLC Modern. The logo (a sparrow whose wing is a
+  play triangle) is defined three times: theme.ICONS["logo"], install.py (_BODY, _HEAD…) and android drawable
+  ic_vorobix(_mono).xml. Keep them in step.
 - VLC's plugins.dat checks each plugin's mtime. Unzipping changed mtimes, so VLC loaded all ~350 plugins on every
   start (first start 12.5 s). build.py and setup.py set every plugin's mtime to PLUGIN_MTIME.
 - QApplication.setAttribute(AA_DontCreateNativeWidgetSiblings) is required. Without it the title bar becomes a native
@@ -47,7 +54,7 @@ Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-tes
 MainActivity (library from MediaStore, "Continue watching"), PlayerActivity (controls, tracks sheet, auto-rotate to
 the video's shape), PlayerEngine (libVLC + audio mixing), MediaRepo (MediaStore, history).
 CI: `android` workflow builds a debug APK and runs android/ci-selftest.sh in an emulator.
-The same workflow builds the signed release APK (artifact `android-release-apk`, file VLC-Modern-Android.apk) with the
+The same workflow builds the signed release APK (artifact `android-release-apk`, file Vorobix-Android.apk) with the
 key from GitHub secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD (alias vlcmodern). The original key is
 kept in C:\Users\Sparrow\.android-build-tools\vlc-modern-signing. To build locally, copy its keystore.properties
 to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the JDK 21 in C:\Users\Sparrow\.android-build-tools.

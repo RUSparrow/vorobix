@@ -124,7 +124,7 @@ class PlayerActivity : ComponentActivity() {
         }
         engine.onFinished = { finish() }
         openIntent(intent)
-        setContent { VlcModernTheme { PlayerScreen() } }
+        setContent { VorobixTheme { PlayerScreen() } }
         if (intent.getBooleanExtra("selftest", false)) selftest()
     }
 
