@@ -10,7 +10,7 @@ Formerly called *VLC Modern*. Vorobix is an independent project, not affiliated 
 
 ## Download / Скачать
 
-**[⬇ Download / Скачать](https://github.com/RUSparrow/vlc-modern/releases/latest)** — pick the file for your system / выберите файл для своей системы:
+**[⬇ Download / Скачать](https://github.com/RUSparrow/vorobix/releases/latest)** — pick the file for your system / выберите файл для своей системы:
 
 | System / Система | File / Файл | How to install / Как установить |
 |---|---|---|

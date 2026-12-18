@@ -3,7 +3,7 @@
 Vorobix (formerly "VLC Modern") is a modern-looking media player on the VLC engine (libVLC). The owner writes in Russian; UI strings are Russian;
 release notes and README are bilingual (EN + RU) and simple ("download the installer, click Install").
 
-Repo: https://github.com/RUSparrow/vlc-modern (private for now). License GPL-3.0-or-later; bundled third-party
+Repo: https://github.com/RUSparrow/vorobix (private for now). License GPL-3.0-or-later; bundled third-party
 components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches the VLC source tarball.
 
 ## Desktop (Windows, Linux, macOS) — Python 3.12 + PySide6 + python-vlc
