@@ -42,4 +42,10 @@
     <string name="no_tracks">Parça yok</string>
     <string name="all_tracks_together">Tüm parçalar birlikte</string>
     <string name="all_tracks_hint">Örneğin oyun sesi ve mikrofon. Dosya değiştirilmez.</string>
+    <string name="update_is_out">Vorobix %1$s çıktı</string>
+    <string name="update_you_have">Sizde %1$s var. Lütfen beni güncelleyin, yaklaşık bir dakika sürer. Geçmiş ve ayarlar korunur.</string>
+    <string name="update_downloading">İndiriliyor. Bitince yükleyici açılır: Güncelle\'ye dokunun.</string>
+    <string name="update">Güncelle</string>
+    <string name="later">Sonra</string>
+    <string name="close">Kapat</string>
 </resources>

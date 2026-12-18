@@ -100,6 +100,7 @@ class Store:
         "hide_library_on_play": True, "volume": 80, "muted": False, "language": "auto",
         "mix_audio": False,   # play all audio tracks of a file at once
         "fit_window": True,   # fit the window to the shape of the video
+        "check_updates": True,   # quietly check GitHub for a new version (updater.py)
     }
 
     def __init__(self):

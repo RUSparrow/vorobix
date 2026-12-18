@@ -42,4 +42,10 @@
     <string name="no_tracks">Tidak ada trek</string>
     <string name="all_tracks_together">Semua trek bersamaan</string>
     <string name="all_tracks_hint">Misalnya suara game dan mikrofon. File tidak diubah.</string>
+    <string name="update_is_out">Vorobix %1$s sudah keluar</string>
+    <string name="update_you_have">Anda memakai %1$s. Tolong perbarui saya, hanya sekitar satu menit. Riwayat dan pengaturan tetap ada.</string>
+    <string name="update_downloading">Mengunduh. Setelah selesai, pemasang akan terbuka: ketuk Perbarui.</string>
+    <string name="update">Perbarui</string>
+    <string name="later">Nanti</string>
+    <string name="close">Tutup</string>
 </resources>

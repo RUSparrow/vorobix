@@ -110,6 +110,7 @@ class TitleBar(QWidget):
         self.btn_close.clicked.connect(win.close)
         for b in (self.btn_min, self.btn_max, self.btn_fs, self.btn_close):
             lay.addWidget(b)
+        self.buttons_at = lay.indexOf(self.btn_min)   # the update badge goes right before them
         self.title = QLabel("", self)
         self.title.setObjectName("title")
         self.title.setAlignment(Qt.AlignCenter)
@@ -555,6 +556,9 @@ class SettingsDialog(FramelessDialog):
         clr = QPushButton(tr("Clear"))
         clr.clicked.connect(lambda: (win.engine.clear_history(), clr.setText(tr("Cleared"))))
         row(v, tr("History and thumbnails"), clr)
+        upd = Toggle(s.get("check_updates"))
+        upd.toggled.connect(win.updater.set_enabled)
+        row(v, tr("Check for updates"), upd, tr("When a new version is out, a badge shows in the corner"))
         v.addStretch(1)
 
         v = page(tr("Playback").upper())
@@ -724,6 +728,8 @@ class MainWindow(QWidget):
         self.video.doubleClicked.connect(self.toggle_fullscreen)
 
         self._build_actions()
+        import updater
+        updater.attach(self, self.titlebar.layout(), self.titlebar.buttons_at)
 
         self._fit_key = None
         self.timer = QTimer(self, interval=200)

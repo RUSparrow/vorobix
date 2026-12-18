@@ -42,4 +42,10 @@
     <string name="no_tracks">Brak ścieżek</string>
     <string name="all_tracks_together">Wszystkie ścieżki razem</string>
     <string name="all_tracks_hint">Na przykład dźwięk gry i mikrofon. Plik nie jest zmieniany.</string>
+    <string name="update_is_out">Jest Vorobix %1$s</string>
+    <string name="update_you_have">Masz %1$s. Zaktualizuj mnie, proszę, to zajmie około minuty. Historia i ustawienia zostaną.</string>
+    <string name="update_downloading">Pobieram. Po zakończeniu otworzy się instalator: dotknij Aktualizuj.</string>
+    <string name="update">Aktualizuj</string>
+    <string name="later">Później</string>
+    <string name="close">Zamknij</string>
 </resources>

@@ -22,6 +22,7 @@ components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches 
 | build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC -> dist\Vorobix Setup.exe |
 | packaging/linux/build_appimage.py | AppImage with libVLC + plugins + deps from Ubuntu 22.04 |
 | packaging/macos/build_app.py | .app + .dmg with libVLC from VLC.app (brew cask) |
+| updater.py | quiet updates: badge in the title bar, popover, download + install (Android: Updater.kt) |
 
 Things that were hard to find:
 - The rename from "VLC Modern" to Vorobix kept every internal id that user data or updates depend on: Android
@@ -73,7 +74,19 @@ key from GitHub secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD (alia
 kept in C:\Users\Sparrow\.android-build-tools\vlc-modern-signing. To build locally, copy its keystore.properties
 to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the JDK 21 in C:\Users\Sparrow\.android-build-tools.
 
+## Updates
+
+The apps read https://api.github.com/repos/RUSparrow/vorobix/releases/latest (desktop: 8 s after start and every
+6 h; Android: on the home screen, cached 6 h). If tag_name is newer than install.VERSION / versionName, an orange
+badge appears (desktop: next to the window buttons; Android: top right of the home screen). Nothing pops up by
+itself. "Update" picks the asset by name: Windows `*Setup*.exe` run as `/S /RUN` (setup.py waits for the player to
+close, installs, starts it again), Linux `*.AppImage` replaces $APPIMAGE and restarts, macOS `*arm64*.dmg` /
+`*intel*.dmg` is saved to Downloads and opened, Android `*.apk` via DownloadManager + system installer (needs the
+same signing key). Drafts and pre-releases are ignored. Settings → General → "Check for updates" turns it off.
+Test with VOROBIX_UPDATE_URL=file:///path/release.json (same shape as GitHub's answer).
+
 ## Releases
 
 `gh release create vX.Y.Z` with the Windows installer, AppImage, macOS dmg(s), APK and vlc-3.0.24.tar.xz
-(copy it from an earlier release). Bump install.VERSION and android versionCode/versionName.
+(copy it from an earlier release). Bump install.VERSION and android versionCode/versionName: the tag must match
+them, or the apps keep offering the update. Keep the asset names above (Setup .exe, AppImage, arm64/intel dmg, apk).

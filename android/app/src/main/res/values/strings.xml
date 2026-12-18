@@ -42,4 +42,10 @@
     <string name="no_tracks">No tracks</string>
     <string name="all_tracks_together">All tracks together</string>
     <string name="all_tracks_hint">For example, game sound and microphone. The file is not changed.</string>
+    <string name="update_is_out">Vorobix %1$s is out</string>
+    <string name="update_you_have">You have %1$s. Please update me, it takes about a minute. Your history and settings stay.</string>
+    <string name="update_downloading">Downloading. When it finishes, the installer opens: tap Update.</string>
+    <string name="update">Update</string>
+    <string name="later">Later</string>
+    <string name="close">Close</string>
 </resources>

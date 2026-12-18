@@ -7,6 +7,7 @@ No admin rights needed: it installs into %LOCALAPPDATA%\\Programs\\Vorobix.
     "Vorobix Setup.exe"            - installer window
     "Vorobix Setup.exe" /S         - silent install (with a desktop shortcut)
     "Vorobix Setup.exe" /S /NODESKTOP
+    "Vorobix Setup.exe" /S /RUN    - update from the player: wait for it to close, install, start it again
 """
 import os
 import shutil
@@ -53,6 +54,13 @@ def running_from_target(folder=TARGET):
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
                        text=True, env=dict(os.environ, T=str(folder) + "\\"), creationflags=0x08000000)
     return [int(x) for x in r.stdout.split() if x.strip().isdigit()]
+
+
+def desktop_dir() -> Path:
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)  # CSIDL_DESKTOPDIRECTORY, as in install.py
+    return Path(buf.value)
 
 
 def stop_processes(pids):
@@ -120,8 +128,21 @@ def do_install(progress, desktop=True):
 
 # ── silent mode ──────────────────────────────────────────────────────────────
 def silent():
+    args = [a.upper() for a in sys.argv[1:]]
+    if "/RUN" in args:
+        # Started by the player's "Update" button: give it time to close on its own (it saves the history).
+        for _ in range(30):
+            if not running_from_target():
+                break
+            time.sleep(0.5)
     stop_processes(running_from_target())
-    do_install(lambda f, t: None, desktop="/NODESKTOP" not in [a.upper() for a in sys.argv])
+    # An update keeps the user's choice about the desktop shortcut: only add it if it was there.
+    desktop = "/NODESKTOP" not in args
+    if "/RUN" in args:
+        desktop = (desktop_dir() / f"{NAME}.lnk").exists()
+    do_install(lambda f, t: None, desktop=desktop)
+    if "/RUN" in args:
+        subprocess.Popen([str(EXE)], cwd=str(TARGET), env=clean_env(), creationflags=0x00000008)
     return 0
 
 
