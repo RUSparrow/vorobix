@@ -1,4 +1,4 @@
-"""Боковая библиотека и главный экран."""
+"""Side library panel and home page."""
 import os
 import subprocess
 import sys
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFileDialog, QGrid
                                QStackedWidget, QVBoxLayout, QWidget)
 
 import theme as T
+from i18n import tr
 from engine import AUDIO_EXT, MEDIA_EXT, display_name, is_media, is_url, natural_key, thumb_path
 from widgets import IconButton, fmt_time
 
@@ -19,13 +20,13 @@ PATH_ROLE = Qt.UserRole
 KIND_ROLE = Qt.UserRole + 1
 
 SECTIONS = [
-    ("videos", "video", "Видео"),
-    ("music", "music", "Музыка"),
-    ("network", "network", "Сеть"),
-    ("queue", "playlist", "Очередь"),
-    ("recent", "recent", "Недавние"),
+    ("videos", "video", "Video"),
+    ("music", "music", "Music"),
+    ("network", "network", "Network"),
+    ("queue", "playlist", "Queue"),
+    ("recent", "recent", "Recent"),
 ]
-SECTION_TITLE = {k: t for k, _, t in SECTIONS}
+SECTION_TITLE = {k: t for k, _, t in SECTIONS}   # English; shown through tr()
 SECTION_ICON = {k: i for k, i, _ in SECTIONS}
 
 
@@ -36,7 +37,7 @@ def styled_menu(parent=None):
     return m
 
 
-REVEAL_TEXT = {"win32": "Показать в проводнике", "darwin": "Показать в Finder"}.get(sys.platform, "Открыть папку с файлом")
+REVEAL_TEXT = {"win32": "Show in Explorer", "darwin": "Show in Finder"}.get(sys.platform, "Open containing folder")
 
 
 def open_folder(path):
@@ -62,7 +63,7 @@ _thumb_cache = {}
 
 
 def item_icon(kind, path=None, progress=None, w=46, h=28):
-    """Миниатюра 16:9 для строки списка: снимок кадра или значок на тёмной подложке."""
+    """16:9 thumbnail for a list row: a video frame or an icon on a dark background."""
     key = (kind, path, progress)
     if key in _thumb_cache:
         return _thumb_cache[key]
@@ -99,7 +100,7 @@ def item_icon(kind, path=None, progress=None, w=46, h=28):
 
 
 class Rail(QWidget):
-    """Узкая колонка со значками разделов."""
+    """Narrow column with section icons."""
     sectionClicked = Signal(str)
 
     def __init__(self):
@@ -111,7 +112,7 @@ class Rail(QWidget):
         self.group = QButtonGroup(self)
         self.buttons = {}
         for key, icon, title in SECTIONS:
-            b = IconButton(icon, title, 32, 20)
+            b = IconButton(icon, tr(title), 32, 20)
             b.setCheckable(True)
             b.clicked.connect(lambda _=False, k=key: self.sectionClicked.emit(k))
             self.group.addButton(b)
@@ -130,7 +131,7 @@ class Rail(QWidget):
 
 
 class LibraryPanel(QWidget):
-    playFiles = Signal(list, int)      # пути, индекс начала
+    playFiles = Signal(list, int)      # paths, start index
     enqueueFiles = Signal(list)
     playQueueIndex = Signal(int)
     openUrl = Signal(str)
@@ -143,7 +144,7 @@ class LibraryPanel(QWidget):
         self.setFixedWidth(330)
         self.section = "videos"
         self.cwd = {}
-        self.hist = {}       # раздел -> (назад, вперёд)
+        self.hist = {}       # section -> (back, forward)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 10, 10, 10)
@@ -151,8 +152,8 @@ class LibraryPanel(QWidget):
 
         head = QHBoxLayout()
         head.setSpacing(2)
-        self.btn_back = IconButton("back", "Назад", 28, 17)
-        self.btn_fwd = IconButton("forward", "Вперёд", 28, 17)
+        self.btn_back = IconButton("back", tr("Back"), 28, 17)
+        self.btn_fwd = IconButton("forward", tr("Forward"), 28, 17)
         self.btn_back.clicked.connect(self.go_back)
         self.btn_fwd.clicked.connect(self.go_forward)
         head.addWidget(self.btn_back)
@@ -162,7 +163,7 @@ class LibraryPanel(QWidget):
         head.addSpacing(4)
         head.addLayout(self.crumbs)
         head.addStretch(1)
-        self.btn_more = IconButton("more", "Ещё", 28, 17)
+        self.btn_more = IconButton("more", tr("More"), 28, 17)
         self.btn_more.clicked.connect(self.more_menu)
         head.addWidget(self.btn_more)
         lay.addLayout(head)
@@ -172,14 +173,14 @@ class LibraryPanel(QWidget):
         self.count.setObjectName("muted")
         sub.addWidget(self.count)
         sub.addStretch(1)
-        self.btn_search = IconButton("search", "Поиск", 28, 16)
+        self.btn_search = IconButton("search", tr("Search"), 28, 16)
         self.btn_search.setCheckable(True)
         self.btn_search.toggled.connect(self._toggle_search)
         sub.addWidget(self.btn_search)
         lay.addLayout(sub)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Фильтр по названию…")
+        self.search.setPlaceholderText(tr("Filter by name…"))
         self.search.textChanged.connect(self._filter)
         self.search.hide()
         lay.addWidget(self.search)
@@ -207,19 +208,19 @@ class LibraryPanel(QWidget):
         nl = QVBoxLayout(self.net)
         nl.setContentsMargins(0, 10, 0, 0)
         nl.setSpacing(8)
-        cap = QLabel("Адрес потока")
+        cap = QLabel(tr("Stream address"))
         cap.setObjectName("section")
         nl.addWidget(cap)
         self.url = QLineEdit()
         self.url.setPlaceholderText("https://…, rtsp://…, udp://@…")
         self.url.returnPressed.connect(self._open_url)
         nl.addWidget(self.url)
-        go = QPushButton("Открыть поток")
+        go = QPushButton(tr("Open stream"))
         go.setObjectName("accent")
         go.setCursor(Qt.PointingHandCursor)
         go.clicked.connect(self._open_url)
         nl.addWidget(go)
-        cap2 = QLabel("Недавние потоки")
+        cap2 = QLabel(tr("Recent streams"))
         cap2.setObjectName("section")
         cap2.setContentsMargins(0, 10, 0, 0)
         nl.addWidget(cap2)
@@ -236,7 +237,7 @@ class LibraryPanel(QWidget):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(T.PANEL))
 
-    # ── навигация ──────────────────────────────────────────────────────
+    # ── navigation ──────────────────────────────────────────────────────
     def _root(self, section):
         loc = QStandardPaths.MoviesLocation if section == "videos" else QStandardPaths.MusicLocation
         return self.store.folder(section, QStandardPaths.writableLocation(loc))
@@ -304,7 +305,7 @@ class LibraryPanel(QWidget):
                 b.clicked.connect(lambda _=False, t=target: self.navigate(t))
             self.crumbs.addWidget(b)
 
-    # ── заполнение ─────────────────────────────────────────────────────
+    # ── filling the list ─────────────────────────────────────────────────────
     def refresh(self):
         sec = self.section
         self.list.clear()
@@ -314,7 +315,7 @@ class LibraryPanel(QWidget):
         self.btn_search.setVisible(sec != "network")
         if sec == "network":
             self.stack.setCurrentWidget(self.net)
-            self._set_crumbs([(SECTION_TITLE[sec], None)])
+            self._set_crumbs([(tr(SECTION_TITLE[sec]), None)])
             self.streams.clear()
             for u in self.store.recent_streams():
                 it = QListWidgetItem(item_icon("file", u), u)
@@ -326,7 +327,7 @@ class LibraryPanel(QWidget):
         if nav:
             self._fill_folder()
         elif sec == "queue":
-            self._set_crumbs([(SECTION_TITLE[sec], None)])
+            self._set_crumbs([(tr(SECTION_TITLE[sec]), None)])
             for i, p in enumerate(self.engine.queue):
                 cur = i == self.engine.index
                 it = QListWidgetItem(item_icon("queue", p), ("▶  " if cur else "") + display_name(p))
@@ -336,11 +337,11 @@ class LibraryPanel(QWidget):
                 if cur:
                     it.setForeground(QColor(T.ACCENT))
                 self.list.addItem(it)
-            self.count.setText(f"{len(self.engine.queue)} в очереди")
+            self.count.setText(tr("In queue: {n}", n=len(self.engine.queue)))
             if 0 <= self.engine.index < self.list.count():
                 self.list.scrollToItem(self.list.item(self.engine.index))
         elif sec == "recent":
-            self._set_crumbs([(SECTION_TITLE[sec], None)])
+            self._set_crumbs([(tr(SECTION_TITLE[sec]), None)])
             items = self.store.recent()
             for r in items:
                 p = r.get("path")
@@ -352,10 +353,10 @@ class LibraryPanel(QWidget):
                 it.setData(KIND_ROLE, "recent")
                 tip = p
                 if t:
-                    tip += f"\nОстановлено на {fmt_time(t)} из {fmt_time(ln)}"
+                    tip += "\n" + tr("Stopped at {t} of {total}", t=fmt_time(t), total=fmt_time(ln))
                 it.setToolTip(tip)
                 self.list.addItem(it)
-            self.count.setText(f"{len(items)} в истории")
+            self.count.setText(tr("In history: {n}", n=len(items)))
         self._filter(self.search.text())
 
     def _fill_folder(self):
@@ -364,7 +365,7 @@ class LibraryPanel(QWidget):
         root = self._root(sec)
         try:
             rel = Path(cwd).relative_to(Path(root))
-            parts = [(SECTION_TITLE[sec], root)]
+            parts = [(tr(SECTION_TITLE[sec]), root)]
             acc = Path(root)
             for seg in rel.parts:
                 acc = acc / seg
@@ -390,7 +391,7 @@ class LibraryPanel(QWidget):
                     except OSError:
                         pass
         except OSError:
-            self.count.setText("Папка недоступна")
+            self.count.setText(tr("Folder not available"))
             return
         dirs.sort(key=lambda e: natural_key(e.name))
         files.sort(key=lambda e: natural_key(e.name))
@@ -411,8 +412,7 @@ class LibraryPanel(QWidget):
             it.setToolTip(e.path)
             self.list.addItem(it)
         n = len(dirs) + len(files)
-        self.count.setText(f"{n} элемент" + ("" if n % 10 == 1 and n % 100 != 11 else
-                                              "а" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "ов"))
+        self.count.setText(tr("Items: {n}", n=n))
 
     def _folder_files(self):
         return [self.list.item(i).data(PATH_ROLE) for i in range(self.list.count())
@@ -431,7 +431,7 @@ class LibraryPanel(QWidget):
             it = self.list.item(i)
             it.setHidden(bool(t) and t not in it.text().lower())
 
-    # ── действия ───────────────────────────────────────────────────────
+    # ── actions ───────────────────────────────────────────────────────
     def _clicked(self, it):
         if it.data(KIND_ROLE) == "folder":
             self.navigate(it.data(PATH_ROLE))
@@ -455,20 +455,20 @@ class LibraryPanel(QWidget):
         kind, path = it.data(KIND_ROLE), it.data(PATH_ROLE)
         m = styled_menu(self)
         if kind == "folder":
-            m.addAction(T.qicon("folder-open"), "Открыть", lambda: self.navigate(path))
-            m.addAction(T.qicon("play"), "Воспроизвести папку", lambda: self._play_folder(path))
-            m.addAction(T.qicon("queue-add"), "Добавить папку в очередь", lambda: self._play_folder(path, True))
+            m.addAction(T.qicon("folder-open"), tr("Open"), lambda: self.navigate(path))
+            m.addAction(T.qicon("play"), tr("Play folder"), lambda: self._play_folder(path))
+            m.addAction(T.qicon("queue-add"), tr("Add folder to queue"), lambda: self._play_folder(path, True))
         else:
-            m.addAction(T.qicon("play"), "Воспроизвести", lambda: self._activate(it))
+            m.addAction(T.qicon("play"), tr("Play"), lambda: self._activate(it))
             if kind != "queue":
-                m.addAction(T.qicon("queue-add"), "Добавить в очередь", lambda: self.enqueueFiles.emit([path]))
+                m.addAction(T.qicon("queue-add"), tr("Add to queue"), lambda: self.enqueueFiles.emit([path]))
             if kind == "queue":
-                m.addAction(T.qicon("trash"), "Убрать из очереди", lambda: self.engine.remove(self.list.row(it)))
+                m.addAction(T.qicon("trash"), tr("Remove from queue"), lambda: self.engine.remove(self.list.row(it)))
             if kind == "recent":
-                m.addAction(T.qicon("trash"), "Удалить из истории", lambda: self.engine.forget(path))
+                m.addAction(T.qicon("trash"), tr("Remove from history"), lambda: self.engine.forget(path))
         if not is_url(path or ""):
             m.addSeparator()
-            m.addAction(T.qicon("external"), REVEAL_TEXT, lambda: reveal_in_explorer(path))
+            m.addAction(T.qicon("external"), tr(REVEAL_TEXT), lambda: reveal_in_explorer(path))
         m.exec(self.list.viewport().mapToGlobal(pos))
 
     def _play_folder(self, folder, enqueue=False):
@@ -493,21 +493,21 @@ class LibraryPanel(QWidget):
         m = styled_menu(self)
         sec = self.section
         if sec in ("videos", "music"):
-            m.addAction(T.qicon("folder"), "Выбрать папку раздела…", self._pick_root)
-            m.addAction(T.qicon("play"), "Воспроизвести всё здесь", lambda: self._play_folder(self.cwd[sec]))
-            m.addAction(T.qicon("external"), "Открыть в проводнике" if sys.platform == "win32" else "Открыть папку",
+            m.addAction(T.qicon("folder"), tr("Choose section folder…"), self._pick_root)
+            m.addAction(T.qicon("play"), tr("Play everything here"), lambda: self._play_folder(self.cwd[sec]))
+            m.addAction(T.qicon("external"), tr("Open in Explorer") if sys.platform == "win32" else tr("Open folder"),
                         lambda: open_folder(self.cwd[sec]))
         elif sec == "queue":
-            m.addAction(T.qicon("shuffle"), "Перемешать", self.engine.shuffle)
-            m.addAction(T.qicon("trash"), "Очистить очередь", self.engine.clear)
+            m.addAction(T.qicon("shuffle"), tr("Shuffle"), self.engine.shuffle)
+            m.addAction(T.qicon("trash"), tr("Clear queue"), self.engine.clear)
         elif sec == "recent":
-            m.addAction(T.qicon("trash"), "Очистить историю", self.engine.clear_history)
+            m.addAction(T.qicon("trash"), tr("Clear history"), self.engine.clear_history)
         else:
             return
         m.exec(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
 
     def _pick_root(self):
-        d = QFileDialog.getExistingDirectory(self, "Папка раздела", self.cwd.get(self.section, ""))
+        d = QFileDialog.getExistingDirectory(self, tr("Section folder"), self.cwd.get(self.section, ""))
         if d:
             self.store.set_folder(self.section, d)
             self.cwd[self.section] = d
@@ -532,30 +532,30 @@ class Card(QAbstractButton):
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         w = self.width()
-        tr = QRectF(0, 0, w, w * 9 / 16)
+        thumb_r = QRectF(0, 0, w, w * 9 / 16)
         clip = QPainterPath()
-        clip.addRoundedRect(tr, 10, 10)
+        clip.addRoundedRect(thumb_r, 10, 10)
         p.save()
         p.setClipPath(clip)
-        p.fillRect(tr, QColor("#222222" if not self.underMouse() else "#282828"))
+        p.fillRect(thumb_r, QColor("#222222" if not self.underMouse() else "#282828"))
         if not self.thumb.isNull():
             dpr = self.devicePixelRatioF()
-            img = self.thumb.scaled(int(tr.width() * dpr), int(tr.height() * dpr),
+            img = self.thumb.scaled(int(thumb_r.width() * dpr), int(thumb_r.height() * dpr),
                                     Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
             img.setDevicePixelRatio(dpr)
-            p.drawPixmap(QPointF((tr.width() - img.width() / dpr) / 2, (tr.height() - img.height() / dpr) / 2), img)
+            p.drawPixmap(QPointF((thumb_r.width() - img.width() / dpr) / 2, (thumb_r.height() - img.height() / dpr) / 2), img)
             if self.underMouse():
-                p.fillRect(tr, QColor(0, 0, 0, 70))
+                p.fillRect(thumb_r, QColor(0, 0, 0, 70))
         else:
             ic = "music" if Path(self.rec.get("path", "")).suffix.lower() in AUDIO_EXT else "video"
-            p.drawPixmap(QPointF((w - 34) / 2, (tr.height() - 34) / 2),
+            p.drawPixmap(QPointF((w - 34) / 2, (thumb_r.height() - 34) / 2),
                          T.icon_pixmap(ic, "#5a5a5a", 34, self.devicePixelRatioF(), 1.4))
         ln, t = self.rec.get("length", 0), self.rec.get("time", 0)
         if ln and t:
-            p.fillRect(QRectF(0, tr.bottom() - 4, w, 4), QColor(0, 0, 0, 150))
-            p.fillRect(QRectF(0, tr.bottom() - 4, w * t / ln, 4), QColor(T.ACCENT))
+            p.fillRect(QRectF(0, thumb_r.bottom() - 4, w, 4), QColor(0, 0, 0, 150))
+            p.fillRect(QRectF(0, thumb_r.bottom() - 4, w * t / ln, 4), QColor(T.ACCENT))
         if self.underMouse():
-            r = QRectF(w / 2 - 22, tr.height() / 2 - 15, 44, 30)
+            r = QRectF(w / 2 - 22, thumb_r.height() / 2 - 15, 44, 30)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(T.ACCENT))
             p.drawRoundedRect(r, 7, 7)
@@ -565,11 +565,11 @@ class Card(QAbstractButton):
         p.setPen(QColor(T.TEXT))
         title = self.rec.get("title") or display_name(self.rec.get("path", ""))
         fm = self.fontMetrics()
-        p.drawText(QRectF(2, tr.bottom() + 8, w - 4, 20), Qt.AlignLeft | Qt.AlignVCenter,
+        p.drawText(QRectF(2, thumb_r.bottom() + 8, w - 4, 20), Qt.AlignLeft | Qt.AlignVCenter,
                    fm.elidedText(title, Qt.ElideRight, w - 4))
         p.setPen(QColor(T.MUTED))
         sub = f"{fmt_time(t)} / {fmt_time(ln)}" if t and ln else (fmt_time(ln) if ln else "")
-        p.drawText(QRectF(2, tr.bottom() + 28, w - 4, 18), Qt.AlignLeft | Qt.AlignVCenter, sub)
+        p.drawText(QRectF(2, thumb_r.bottom() + 28, w - 4, 18), Qt.AlignLeft | Qt.AlignVCenter, sub)
 
 
 class HomePage(QWidget):
@@ -582,7 +582,7 @@ class HomePage(QWidget):
     def __init__(self, store):
         super().__init__()
         self.store = store
-        # Есть ли файл на диске — проверяем в фоне: спящий внешний диск может «просыпаться» секундами.
+        # Check in the background whether the file exists: a sleeping external drive can take seconds to wake up.
         self._exists = {}
         self._checking = False
         self._checked.connect(self.refresh)
@@ -609,17 +609,17 @@ class HomePage(QWidget):
         hero.addSpacing(16)
         txt = QVBoxLayout()
         txt.setSpacing(4)
-        h = QLabel("Что посмотрим?")
+        h = QLabel(tr("What shall we watch?"))
         h.setObjectName("h1")
         txt.addWidget(h)
-        s = QLabel("Перетащите файлы или папку в окно, либо откройте их кнопками ниже.")
+        s = QLabel(tr("Drop files or a folder into the window, or open them with the buttons below."))
         s.setObjectName("muted")
         txt.addWidget(s)
         btns = QHBoxLayout()
         btns.setSpacing(8)
-        for text, sig, accent, icon in (("Открыть файл", self.openFile, True, "file"),
-                                         ("Открыть папку", self.openFolder, False, "folder"),
-                                         ("Сетевой поток", self.openStream, False, "network")):
+        for text, sig, accent, icon in ((tr("Open file"), self.openFile, True, "file"),
+                                         (tr("Open folder"), self.openFolder, False, "folder"),
+                                         (tr("Network stream"), self.openStream, False, "network")):
             b = QPushButton("  " + text)
             b.setIcon(T.qicon(icon, T.ON_ACCENT if accent else T.TEXT2, 16))
             b.setIconSize(QSize(16, 16))
@@ -635,7 +635,7 @@ class HomePage(QWidget):
         self.lay.addLayout(hero)
         self.lay.addSpacing(40)
 
-        self.cont_head = QLabel("Продолжить просмотр")
+        self.cont_head = QLabel(tr("Continue watching"))
         self.cont_head.setObjectName("h2")
         self.lay.addWidget(self.cont_head)
         self.lay.addSpacing(14)

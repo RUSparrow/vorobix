@@ -5,7 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Палитра — та же, что у VLC Modern на компьютере (theme.py)
+// Palette: the same as Vorobix on desktop (theme.py)
 object C {
     val Bg = Color(0xFF0E0E0E)
     val Surface = Color(0xFF151515)
@@ -21,7 +21,7 @@ object C {
 }
 
 @Composable
-fun VlcModernTheme(content: @Composable () -> Unit) {
+fun VorobixTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = C.Accent, onPrimary = C.OnAccent, secondary = C.Accent,

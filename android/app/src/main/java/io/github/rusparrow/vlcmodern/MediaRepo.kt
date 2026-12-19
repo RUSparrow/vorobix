@@ -23,7 +23,7 @@ data class VideoItem(
     val dateModified: Long,
 )
 
-/** Видео на телефоне (MediaStore) и история просмотра: позиции и «Продолжить просмотр». */
+/** Videos on the phone (MediaStore) and watch history: positions and "Continue watching". */
 object MediaRepo {
     fun videos(ctx: Context): List<VideoItem> {
         val out = ArrayList<VideoItem>()
@@ -73,7 +73,7 @@ object MediaRepo {
         return bmp
     }
 
-    // ── история ─────────────────────────────────────────────────────────────
+    // ── history ─────────────────────────────────────────────────────────────
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("history", Context.MODE_PRIVATE)
 
     fun position(ctx: Context, uri: Uri): Long = prefs(ctx).getLong("pos:$uri", 0L)
@@ -82,7 +82,7 @@ object MediaRepo {
         val done = lengthMs > 0 && posMs > lengthMs - 15_000
         val p = prefs(ctx).edit()
         if (done || posMs < 5_000) p.remove("pos:$uri") else p.putLong("pos:$uri", posMs)
-        // «Продолжить просмотр»: последние 12 файлов
+        // "Continue watching": the last 12 files
         val arr = JSONArray(prefs(ctx).getString("recent", "[]"))
         val list = ArrayList<JSONObject>()
         for (i in 0 until arr.length()) {

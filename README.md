@@ -1,51 +1,64 @@
-# VLC Modern
+# Vorobix
 
-A modern-looking media player powered by the VLC engine — for Windows, Linux, macOS and Android.
+A simple, modern media player for Windows, Linux, macOS and Android. It plays almost any video or music file,
+because inside it uses the VLC engine.
 
-Современный медиаплеер на движке VLC — для Windows, Linux, macOS и Android.
+Vorobix used to be called *VLC Modern*. It is an independent project and is not made by VideoLAN.
+VLC is a trademark of VideoLAN.
 
-## Download / Скачать
+## Download
 
-**[⬇ Download / Скачать](https://github.com/RUSparrow/vlc-modern/releases/latest)** — pick the file for your system / выберите файл для своей системы:
+**[⬇ Download the latest version](https://github.com/RUSparrow/vorobix/releases/latest)** and pick the file for your system:
 
-| System / Система | File / Файл | How to install / Как установить |
+| System | File | How to install |
 |---|---|---|
-| Windows 10/11 | `VLC-Modern-Setup-….exe` | Run it and click **Install**. / Запустите и нажмите **«Установить»**. |
-| Linux (x86_64) | `VLC-Modern-x86_64.AppImage` | Make it executable and run: right-click → Properties → "Allow executing", or `chmod +x`. / Разрешите запуск (ПКМ → Свойства → «Разрешить запуск» или `chmod +x`) и откройте. |
-| macOS (Apple Silicon M1–M4) | `VLC-Modern-macOS-arm64.dmg` | Open, drag to Applications. First launch: right-click the app → **Open**. / Откройте, перетащите в «Программы». Первый запуск: ПКМ по приложению → **«Открыть»**. |
-| macOS (Intel) | `VLC-Modern-macOS-intel.dmg` | Same as above. / Так же, как выше. |
-| Android 8+ | `VLC-Modern-Android.apk` | Open the file on the phone and allow installing from this source. / Откройте файл на телефоне и разрешите установку из этого источника. |
+| Windows 10/11 | `Vorobix-Setup-….exe` | Open it and click **Install**. |
+| Linux (x86_64) | `Vorobix-x86_64.AppImage` | Right-click → Properties → allow running it as a program (or `chmod +x`), then open it. |
+| macOS (Apple M1–M4) | `Vorobix-macOS-arm64.dmg` | Open it and drag Vorobix to Applications. The first time, right-click the app and choose **Open**. |
+| macOS (Intel) | `Vorobix-macOS-intel.dmg` | Same as above. |
+| Android 8+ | `Vorobix-Android.apk` | Open the file on your phone and allow installing from this source. |
 
-Nothing else is needed — the VLC engine is inside. / Больше ничего не нужно — движок VLC уже внутри.
+You don't need anything else: the VLC engine is already inside.
 
-To uninstall on Windows: Settings → Apps → Installed apps → VLC Modern → Uninstall.
-Удалить в Windows: Параметры → Приложения → Установленные приложения → VLC Modern → Удалить.
+To remove it on Windows: Settings → Apps → Installed apps → Vorobix → Uninstall.
+
+## Languages
+
+Vorobix speaks English, Русский, Українська, Español, Português, Français, Deutsch, Italiano, Polski, Türkçe,
+Bahasa Indonesia, 中文 (简体), 日本語 and 한국어. It picks your system language by itself.
+On a computer you can change it in Settings → Interface → Language. On Android it follows the phone's language
+(Android 13+ also lets you pick it in the system settings, under App languages).
+
+Want to add or fix a language? Edit or add a file in [`translations/`](translations/): each line is
+`"English text": "your translation"`.
 
 ---
 
 <details>
-<summary>For developers / Для разработчиков</summary>
+<summary>For developers</summary>
 
-Run from source (needs Python 3.10+ and VLC 3.x 64-bit) / Запуск из исходников:
+Run from source on Windows (needs Python 3.10+ and 64-bit VLC 3.x):
 
 ```powershell
-.\VLC Modern.bat
+.\Vorobix.bat
 ```
 
-Build the Windows installer / Сборка установщика Windows:
+Build the Windows installer:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe build.py
 ```
 
-Linux AppImage and macOS .dmg are built by GitHub Actions (`.github/workflows/build.yml`), the Android app by
-`.github/workflows/android.yml` (source in `android/`). / Linux и macOS собираются в GitHub Actions, Android — в `android/`.
+GitHub Actions builds the Linux AppImage and macOS .dmg (`.github/workflows/build.yml`) and the Android app
+(`.github/workflows/android.yml`, source in `android/`).
+
+All text in the code is English, wrapped in `tr("...")` (see `i18n.py`). After changing `translations/`, run
+`python tools/android_strings.py` to update the Android app as well.
 
 </details>
 
-## License / Лицензия
+## License
 
-[GPL-3.0-or-later](LICENSE). Bundled components (VLC, Qt and others) and links to their source code are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-Встроенные компоненты (VLC, Qt и др.) и ссылки на их исходники — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[GPL-3.0-or-later](LICENSE). The parts of other projects that come with Vorobix (VLC, Qt and others) and links
+to their source code are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

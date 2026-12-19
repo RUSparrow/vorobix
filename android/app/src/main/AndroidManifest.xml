@@ -9,10 +9,11 @@
 
     <application
         android:allowBackup="true"
+        android:localeConfig="@xml/locales_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="VLC Modern"
-        android:theme="@style/Theme.VlcModern"
+        android:label="Vorobix"
+        android:theme="@style/Theme.Vorobix"
         android:requestLegacyExternalStorage="true">
 
         <activity
@@ -30,8 +31,8 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.VlcModern.Player">
-            <!-- «Открыть с помощью» для видео и музыки -->
+            android:theme="@style/Theme.Vorobix.Player">
+            <!-- "Open with" for video and music -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
