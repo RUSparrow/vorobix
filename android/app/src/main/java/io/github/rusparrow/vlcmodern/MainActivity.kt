@@ -110,6 +110,8 @@ class MainActivity : ComponentActivity() {
                         Text(getString(R.string.what_to_watch), color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Text("Vorobix", color = C.Muted, fontSize = 13.sp)
                     }
+                    Spacer(Modifier.weight(1f))
+                    UpdateBadge()
                 }
                 Button(onClick = { open.launch(arrayOf("video/*", "audio/*")) },
                     colors = ButtonDefaults.buttonColors(containerColor = C.Accent, contentColor = C.OnAccent),

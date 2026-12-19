@@ -57,6 +57,12 @@ ANDROID = {
     "no_tracks": "No tracks",
     "all_tracks_together": "All tracks together",
     "all_tracks_hint": "For example, game sound and microphone. The file is not changed.",
+    "update_is_out": "Vorobix {v} is out",
+    "update_you_have": "You have {v}. Please update me, it takes about a minute. Your history and settings stay.",
+    "update_downloading": "Downloading. When it finishes, the installer opens: tap Update.",
+    "update": "Update",
+    "later": "Later",
+    "close": "Close",
 }
 
 

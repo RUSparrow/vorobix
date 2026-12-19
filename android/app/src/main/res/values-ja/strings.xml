@@ -42,4 +42,10 @@
     <string name="no_tracks">トラックがありません</string>
     <string name="all_tracks_together">すべてのトラックを同時に</string>
     <string name="all_tracks_hint">例: ゲームの音とマイク。ファイルは変更されません。</string>
+    <string name="update_is_out">Vorobix %1$s が出ました</string>
+    <string name="update_you_have">今のバージョンは %1$s です。アップデートしてください。1分ほどで終わります。履歴と設定はそのまま残ります。</string>
+    <string name="update_downloading">ダウンロード中です。終わるとインストーラーが開きます。「アップデート」をタップしてください。</string>
+    <string name="update">アップデート</string>
+    <string name="later">後で</string>
+    <string name="close">閉じる</string>
 </resources>

@@ -42,4 +42,10 @@
     <string name="no_tracks">Aucune piste</string>
     <string name="all_tracks_together">Toutes les pistes ensemble</string>
     <string name="all_tracks_hint">Par exemple, le son du jeu et le micro. Le fichier n\'est pas modifié.</string>
+    <string name="update_is_out">Vorobix %1$s est disponible</string>
+    <string name="update_you_have">Vous avez la %1$s. Mettez-moi à jour, s\'il vous plaît : cela prend environ une minute. L\'historique et les réglages sont conservés.</string>
+    <string name="update_downloading">Téléchargement. À la fin, l\'installateur s\'ouvre : appuyez sur Mettre à jour.</string>
+    <string name="update">Mettre à jour</string>
+    <string name="later">Plus tard</string>
+    <string name="close">Fermer</string>
 </resources>

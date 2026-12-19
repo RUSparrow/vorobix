@@ -42,4 +42,10 @@
     <string name="no_tracks">Немає доріжок</string>
     <string name="all_tracks_together">Усі доріжки разом</string>
     <string name="all_tracks_hint">Наприклад, звук гри та мікрофон. Файл не змінюється.</string>
+    <string name="update_is_out">Вийшла версія Vorobix %1$s</string>
+    <string name="update_you_have">У вас %1$s. Оновіть мене, будь ласка, це займе близько хвилини. Історія та налаштування збережуться.</string>
+    <string name="update_downloading">Завантажую. Коли завантаження завершиться, відкриється встановлення: натисніть «Оновити».</string>
+    <string name="update">Оновити</string>
+    <string name="later">Пізніше</string>
+    <string name="close">Закрити</string>
 </resources>
