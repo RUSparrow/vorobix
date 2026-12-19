@@ -16,7 +16,6 @@ your own build of the same version.
 | Python | 3.12.10 | PSF License 2.0 | https://www.python.org/downloads/release/python-31210/ |
 | PyInstaller (bootloader) | 6.22.3 | GPL-2.0 with the bootloader exception | https://github.com/pyinstaller/pyinstaller/tree/v6.22.3/bootloader |
 | Tcl/Tk (installer window) | 8.6 | Tcl/Tk License (BSD-style) | https://www.tcl-lang.org/software/tcltk/ |
-| Mesa llvmpipe (`opengl32sw.dll`, comes with Qt) | — | MIT | https://www.mesa3d.org/ |
 | Microsoft Visual C++ Runtime (`MSVCP140*.dll`, `VCRUNTIME140*.dll`) | 14.x | Microsoft Visual C++ Redistributable | — (Microsoft redistributable libraries) |
 
 ## About VLC

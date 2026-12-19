@@ -37,6 +37,10 @@ Things that were hard to find:
 - QApplication.setAttribute(AA_DontCreateNativeWidgetSiblings) is required. Without it the title bar becomes a native
   window and Windows stops dragging the frameless window.
 - A FRAME margin around the layout keeps the resize edges outside the libVLC video window.
+- The Windows installer is kept small: build.py deletes Qt parts the player does not use (UNUSED_QT: QML/Quick,
+  PDF, software OpenGL, Qt translations, Qt's OpenSSL; HTTPS for updates uses Windows' schannel), skips VLC
+  streaming/recording plugins (SKIP_PLUGINS, SKIP_PLUGIN_FILES) and packs payload.zip with LZMA (113 MB -> ~63 MB).
+  If a Qt feature stops working after a PySide6 update, check UNUSED_QT first.
 - Windows exit uses TerminateProcess. os._exit unloaded libVLC DLLs while its threads ran and crashed.
 - libVLC plays one audio ES per player. "All tracks together" runs extra players with :no-video and
   :audio-track-id=N, synced by median drift > 400 ms. Used for NVIDIA recordings (System sounds + Microphone).
