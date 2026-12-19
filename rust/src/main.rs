@@ -1,7 +1,7 @@
-//! VLC Modern — прототип оболочки на Rust (Windows).
+//! Vorobix: Rust prototype of the player shell (Windows).
 //!
-//! Интерфейс — Slint, видео — тот же libVLC, что и у основной версии на Python.
-//! libVLC рисует в дочернее окно Win32, которое закрывает верхнюю часть окна над панелью кнопок.
+//! UI: Slint. Video: the same libVLC as the main Python version.
+//! libVLC draws into a Win32 child window that covers the upper part of the window above the buttons.
 
 #![windows_subsystem = "windows"]
 
@@ -43,9 +43,9 @@ fn main_hwnd(app: &AppWindow) -> Option<HWND> {
     }
 }
 
-/// Чёрное дочернее окно под видео. libVLC создаёт внутри него своё окно и рисует туда.
+/// Black child window for the video. libVLC creates its own window inside it and draws there.
 unsafe fn create_video_child(parent: HWND) -> HWND {
-    let class = wstr("VlcModernVideo");
+    let class = wstr("VorobixVideo");
     let hinst = GetModuleHandleW(std::ptr::null());
     let wc = WNDCLASSW {
         style: 0,
@@ -60,10 +60,10 @@ unsafe fn create_video_child(parent: HWND) -> HWND {
         lpszClassName: class.as_ptr(),
     };
     RegisterClassW(&wc);
-    // окно Slint не должно рисовать поверх дочернего
+    // the Slint window must not draw over the child window
     let style = GetWindowLongW(parent, GWL_STYLE);
     SetWindowLongW(parent, GWL_STYLE, style | WS_CLIPCHILDREN as i32);
-    // тёмная шапка Windows 11
+    // dark Windows 11 title bar
     let dark: i32 = 1;
     DwmSetWindowAttribute(parent, 20, &dark as *const i32 as *const c_void, 4);
     CreateWindowExW(0, class.as_ptr(), std::ptr::null(), WS_CHILD | WS_CLIPSIBLINGS,
@@ -72,11 +72,11 @@ unsafe fn create_video_child(parent: HWND) -> HWND {
 
 fn main() {
     let t0 = Instant::now();
-    let app = AppWindow::new().expect("окно");
+    let app = AppWindow::new().expect("window");
     let player = match vlc::Player::new() {
         Ok(p) => Rc::new(p),
         Err(e) => {
-            rfd::MessageDialog::new().set_title("VLC Modern").set_description(&e).show();
+            rfd::MessageDialog::new().set_title("Vorobix").set_description(&e).show();
             return;
         }
     };
@@ -86,7 +86,7 @@ fn main() {
     let fitted = Rc::new(Cell::new(false));
     let last_geo = Rc::new(Cell::new((0i32, 0i32, 0i32, 0i32)));
 
-    // ── действия ──────────────────────────────────────────────────────────
+    // ── actions ──────────────────────────────────────────────────────────
     let open_path = {
         let (player, app_w, child, fitted) = (player.clone(), app.as_weak(), child.clone(), fitted.clone());
         move |p: PathBuf| {
@@ -96,7 +96,7 @@ fn main() {
             unsafe { ShowWindow(child.get(), SW_SHOW) };
             player.open(&p);
             if let Some(name) = p.file_name() {
-                app.set_window_title(format!("{} — VLC Modern (Rust)", name.to_string_lossy()).into());
+                app.set_window_title(format!("{} — Vorobix (Rust)", name.to_string_lossy()).into());
             }
         }
     };
@@ -105,7 +105,7 @@ fn main() {
         let open_path = open_path.clone();
         app.on_open_file(move || {
             let exts: Vec<&str> = MEDIA_EXT.to_vec();
-            if let Some(p) = rfd::FileDialog::new().add_filter("Медиафайлы", &exts).pick_file() {
+            if let Some(p) = rfd::FileDialog::new().add_filter("Media files", &exts).pick_file() {
                 open_path(p);
             }
         });
@@ -127,8 +127,8 @@ fn main() {
         app.on_set_volume(move |v| player.set_volume(v));
     }
 
-    // ── как только у окна появится HWND: дочернее окно под видео, затем файл из командной строки.
-    // Открывать файл раньше нельзя: без окна libVLC заводит собственное «VLC (Direct3D11 output)».
+    // ── once the window has an HWND: the video child window, then the file from the command line.
+    // The file cannot be opened earlier: without a window libVLC makes its own "VLC (Direct3D11 output)".
     let setup = slint::Timer::default();
     {
         let (app_w, player, child, open_path) = (app.as_weak(), player.clone(), child.clone(), open_path.clone());
@@ -150,7 +150,7 @@ fn main() {
         });
     }
 
-    // ── 5 раз в секунду: время, положение дочернего окна, подгонка под видео ──
+    // ── 5 times a second: time, child window position, fitting to the video ──
     let timer = slint::Timer::default();
     {
         let (app_w, player, child, fitted, last_geo) = (app.as_weak(), player.clone(), child.clone(), fitted.clone(), last_geo.clone());
@@ -162,7 +162,7 @@ fn main() {
             }
             let win = app.window();
             let sf = win.scale_factor();
-            let size = win.size(); // физические пиксели
+            let size = win.size(); // physical pixels
             let ctrl = (app.get_controls_height() * sf).round() as i32;
             let geo = (0, 0, size.width as i32, (size.height as i32 - ctrl).max(1));
             if geo != last_geo.get() {
@@ -177,7 +177,7 @@ fn main() {
             app.set_cur_time(fmt(player.time()).into());
             app.set_total_time(if len > 0 { fmt(len) } else { "--:--:--".into() }.into());
             app.set_position(player.position());
-            // окно под форму видео: та же высота видео, ширина по пропорциям
+            // window shaped like the video: same video height, width from the aspect ratio
             if !fitted.get() {
                 if let Some((vw, vh)) = player.video_size() {
                     fitted.set(true);
@@ -202,8 +202,8 @@ fn main() {
         });
     }
 
-    app.run().expect("цикл событий");
-    // Как в версии на Python: выходим сразу, не дожидаясь, пока libVLC выгрузит свои потоки.
+    app.run().expect("event loop");
+    // As in the Python version: exit at once without waiting for libVLC to stop its threads.
     unsafe {
         windows_sys::Win32::System::Threading::TerminateProcess(
             windows_sys::Win32::System::Threading::GetCurrentProcess(), 0);

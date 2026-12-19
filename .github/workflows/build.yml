@@ -1,5 +1,5 @@
-# Сборка VLC Modern для Linux (AppImage) и macOS (.dmg) с самопроверкой. Android — android.yml.
-# Windows-установщик собирается локально: python build.py
+# Builds Vorobix for Linux (AppImage) and macOS (.dmg) with a self-test. Android: android.yml.
+# The Windows installer is built locally: python build.py
 name: build
 
 on:
@@ -55,13 +55,13 @@ jobs:
               libxkbcommon-x11-0 libdbus-1-3 libglib2.0-0t64 libx11-6 libx11-xcb1 libxcb1 libxext6 libxrender1 \
               libasound2t64 libpulse0 libharfbuzz0b libdrm2 libwayland-client0 libxcb-xinerama0 libxcb-xkb1 \
               libxcb-randr0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-render0 libxcb-shm0 libxcb-glx0 > /dev/null
-            apt-get install -y -qq pulseaudio > /dev/null   # звуковая карта-заглушка: иначе нечего проверять в «Все дорожки вместе»
+            apt-get install -y -qq pulseaudio > /dev/null   # dummy sound card: otherwise there is nothing to check in "All tracks together"
             pulseaudio -D --exit-idle-time=-1 --system=false 2>/dev/null || true
             pactl load-module module-null-sink sink_name=dummy 2>/dev/null || true
             export APPIMAGE_EXTRACT_AND_RUN=1
             for v in wide vertical; do
               VLCMODERN_SELFTEST=/w/selftest-linux-$v.json timeout 60 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                ./dist/VLC-Modern-x86_64.AppImage /w/testmedia/$v.mp4 || echo "exit code $?"
+                ./dist/Vorobix-x86_64.AppImage /w/testmedia/$v.mp4 || echo "exit code $?"
               cat /w/selftest-linux-$v.json || echo "NO SELFTEST OUTPUT"
             done'
           python - <<'EOF'
@@ -70,7 +70,7 @@ jobs:
           for v in ("wide", "vertical"):
               d = json.load(open(f"selftest-linux-{v}.json"))
               ok &= d["state"] == "State.Playing" and bool(d["has_vout"]) and d["time_ms_after"] > d["time_ms"]
-              if v == "wide":   # «Все дорожки вместе»: вторая дорожка играет
+              if v == "wide":   # "All tracks together": the second track plays
                   ok &= d["companions_playing"] == ["State.Playing"]
           sys.exit(0 if ok else 1)
           EOF
@@ -80,7 +80,7 @@ jobs:
           name: linux
           retention-days: 14
           path: |
-            dist/VLC-Modern-x86_64.AppImage
+            dist/Vorobix-x86_64.AppImage
             selftest-linux-*
 
   macos:
@@ -105,9 +105,9 @@ jobs:
       - name: Reference check - does the original VLC show video on this runner?
         continue-on-error: true
         run: |
-          # VLC со своим окном (интерфейс macosx): если и он пишет «Failure to create CGL context»,
-          # значит, у виртуальной машины GitHub просто нет OpenGL, а не ошибка VLC Modern.
-          # Видеовывод VLC на macOS (caopengllayer) просит у системы ускоренный OpenGL (kCGLPFAAccelerated = 73).
+          # VLC with its own window (macosx interface): if it also says "Failure to create CGL context",
+          # the GitHub virtual machine simply has no OpenGL; it is not a Vorobix bug.
+          # VLC video output on macOS (caopengllayer) asks the system for accelerated OpenGL (kCGLPFAAccelerated = 73).
           python3 - <<'EOF'
           import ctypes
           cgl = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/OpenGL.framework/OpenGL")
@@ -120,7 +120,7 @@ jobs:
           system_profiler SPDisplaysDataType | head -12
       - name: Self-test
         run: |
-          APP="build/macos/dist/VLC Modern.app/Contents/MacOS/VLC Modern"
+          APP="build/macos/dist/Vorobix.app/Contents/MacOS/Vorobix"
           ARCH=$(uname -m)
           for v in wide vertical; do
             VLCMODERN_SELFTEST="$PWD/selftest-macos-$ARCH-$v.json" "$APP" "$PWD/testmedia/$v.mp4" &
@@ -132,8 +132,8 @@ jobs:
           python - <<'EOF'
           import glob, json, sys
           import ctypes
-          # У виртуальных Mac на GitHub нет ускоренного OpenGL, без него VLC не создаёт видеовывод.
-          # Там проверяем воспроизведение и звук, а картинку — только если OpenGL есть.
+          # GitHub's virtual Macs have no accelerated OpenGL, and without it VLC cannot create a video output.
+          # There we check playback and sound, and the picture only if OpenGL is available.
           cgl = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/OpenGL.framework/OpenGL")
           arr = (ctypes.c_int * 2)(73, 0)
           pix, n = ctypes.c_void_p(), ctypes.c_int()

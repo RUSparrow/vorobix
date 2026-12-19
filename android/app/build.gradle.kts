@@ -6,8 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Подпись релиза: на GitHub Actions — из секретов (переменные окружения),
-// локально — из android/keystore.properties (в git не попадает).
+// Release signing: on GitHub Actions from secrets (environment variables),
+// locally from android/keystore.properties (not in git).
 val ks = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }

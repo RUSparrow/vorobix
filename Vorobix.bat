@@ -1,5 +1,5 @@
 @echo off
-rem VLC Modern launcher. You can drop a video onto this file or use "Open with".
+rem Vorobix launcher. You can drop a video onto this file or use "Open with".
 cd /d "%~dp0"
 if not exist ".venv\Scripts\pythonw.exe" (
     echo First run: installing dependencies...

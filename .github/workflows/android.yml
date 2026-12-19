@@ -1,5 +1,5 @@
-# Android-версия: сборка APK и самопроверка в эмуляторе.
-# Релизный APK подписывается ключом из секретов ANDROID_KEYSTORE_B64 и ANDROID_KEYSTORE_PASSWORD (артефакт android-release-apk).
+# Android version: builds the APK and runs a self-test in an emulator.
+# The release APK is signed with the key from secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD (artifact android-release-apk).
 name: android
 
 on:
@@ -48,8 +48,8 @@ jobs:
           ./gradlew assembleDebug assembleRelease --no-daemon --console=plain
           rm -f "$RUNNER_TEMP/release.jks"
           mkdir -p ../out-apk
-          cp app/build/outputs/apk/release/app-release.apk ../out-apk/VLC-Modern-Android.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../out-apk/VLC-Modern-Android.apk | head -3
+          cp app/build/outputs/apk/release/app-release.apk ../out-apk/Vorobix-Android.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../out-apk/Vorobix-Android.apk | head -3
       - uses: actions/download-artifact@v4
         with: { name: testmedia, path: testmedia }
       - name: Free disk space for the emulator
@@ -98,4 +98,4 @@ jobs:
         with:
           name: android-release-apk
           retention-days: 14
-          path: out-apk/VLC-Modern-Android.apk
+          path: out-apk/Vorobix-Android.apk

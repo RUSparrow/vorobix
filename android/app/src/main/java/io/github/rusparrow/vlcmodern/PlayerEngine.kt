@@ -19,11 +19,11 @@ import org.videolan.libvlc.util.VLCVideoLayout
 data class Track(val id: Int, val name: String)
 
 /**
- * Обёртка над libVLC: очередь, продолжение с места остановки и «Все дорожки вместе».
+ * libVLC wrapper: queue, resume where you left off and "All tracks together".
  *
- * libVLC играет только одну аудиодорожку за раз. Чтобы слышать, например, звук игры и микрофон
- * из записи NVIDIA одновременно, на каждую лишнюю дорожку заводится второй плеер того же файла
- * без видео, и он подтягивается к основному. Сам файл не меняется.
+ * libVLC plays only one audio track at a time. To hear, for example, game sound and the microphone
+ * of an NVIDIA recording together, every extra track gets a second player of the same file
+ * without video, kept in step with the main one. The file itself is not changed.
  */
 class PlayerEngine(private val ctx: Context) {
     val libVLC = LibVLC(ctx, arrayListOf("--no-video-title-show", "--audio-time-stretch"))
@@ -50,7 +50,7 @@ class PlayerEngine(private val ctx: Context) {
     private var resumeTo = 0L
     private var lastSave = 0L
 
-    // компаньоны для «Все дорожки вместе»
+    // companion players for "All tracks together"
     private class Comp(val mp: MediaPlayer, val tid: Int) {
         val drift = ArrayDeque<Long>()
         var aligned = false
@@ -70,7 +70,7 @@ class PlayerEngine(private val ctx: Context) {
                 MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted -> refreshTracks()
                 MediaPlayer.Event.Vout -> if (ev.voutCount > 0) updateVideoSize()
                 MediaPlayer.Event.EndReached -> main.post { onEnd() }
-                MediaPlayer.Event.EncounteredError -> { message = "Не удалось открыть файл"; main.post { onEnd() } }
+                MediaPlayer.Event.EncounteredError -> { message = ctx.getString(R.string.open_failed); main.post { onEnd() } }
             }
         }
         main.postDelayed(object : Runnable {
@@ -126,7 +126,7 @@ class PlayerEngine(private val ctx: Context) {
         main.post {
             if (resumeTo > 0) {
                 mp.time = resumeTo
-                message = "Продолжено с ${fmtTime(resumeTo)}"
+                message = ctx.getString(R.string.resumed_from, fmtTime(resumeTo))
                 resumeTo = 0
             }
             refreshTracks()
@@ -156,13 +156,13 @@ class PlayerEngine(private val ctx: Context) {
     }
 
     fun refreshTracks() {
-        audio = (mp.audioTracks ?: emptyArray()).filter { it.id != -1 }.map { Track(it.id, it.name ?: "Дорожка ${it.id}") }
-        subs = (mp.spuTracks ?: emptyArray()).filter { it.id != -1 }.map { Track(it.id, it.name ?: "Субтитры ${it.id}") }
+        audio = (mp.audioTracks ?: emptyArray()).filter { it.id != -1 }.map { Track(it.id, it.name ?: ctx.getString(R.string.track_n, it.id.toString())) }
+        subs = (mp.spuTracks ?: emptyArray()).filter { it.id != -1 }.map { Track(it.id, it.name ?: ctx.getString(R.string.subtitles_n, it.id.toString())) }
         spu = mp.spuTrack
         if (comps.isEmpty()) activeAudio = if (mp.audioTrack >= 0) listOf(mp.audioTrack) else emptyList()
     }
 
-    // ── управление ───────────────────────────────────────────────────────
+    // ── control ───────────────────────────────────────────────────────
     fun toggle() { if (mp.isPlaying) mp.pause() else mp.play(); syncComps() }
     fun seekBy(ms: Long) {
         val len = mp.length
@@ -181,7 +181,7 @@ class PlayerEngine(private val ctx: Context) {
     fun selectSpu(id: Int) { mp.spuTrack = id; spu = mp.spuTrack }
     fun addSubtitle(uri: Uri) { mp.addSlave(IMedia.Slave.Type.Subtitle, uri, true) }
 
-    // ── несколько аудиодорожек вместе ─────────────────────────────────────
+    // ── several audio tracks together ─────────────────────────────────────
     fun realAudioIds() = audio.map { it.id }
     fun canMix(): Boolean = audio.size >= 2 && current()?.scheme in setOf("content", "file")
 

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Самопроверка Android-версии в эмуляторе (GitHub Actions): ставит APK, открывает тестовые видео,
-# снимает экран и забирает отчёт selftest.json.
+# Self-test of the Android version in an emulator (GitHub Actions): installs the APK, opens test videos,
+# takes screenshots and collects the selftest.json report.
 set -x
 PKG=io.github.rusparrow.vlcmodern
 APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -9,7 +9,7 @@ adb install -r -g "$APK"
 adb shell mkdir -p /sdcard/Movies/Valorant
 adb push testmedia/wide.mp4 /sdcard/Movies/Valorant/wide.mp4
 adb push testmedia/vertical.mp4 /sdcard/Movies/Valorant/vertical.mp4
-# файлы, загруженные через adb, Android индексирует не сразу — просим проиндексировать
+# Android does not index files pushed over adb right away, so ask it to
 adb shell content call --uri content://media --method scan_volume --arg external_primary || true
 sleep 8
 adb shell am start -W -n $PKG/.MainActivity

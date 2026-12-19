@@ -1,11 +1,11 @@
-"""Сборка VLC-Modern-x86_64.AppImage (запускается на Ubuntu 22.04, см. .github/workflows/build.yml).
+"""Builds Vorobix-x86_64.AppImage (runs on Ubuntu 22.04, see .github/workflows/build.yml).
 
-Нужны: apt install vlc libvlc-dev libxcb-cursor0 (+ всё, что ставит workflow) и pip install -r requirements.txt pyinstaller.
+Needs: apt install vlc libvlc-dev libxcb-cursor0 (+ what the workflow installs) and pip install -r requirements.txt pyinstaller.
 
-1. PyInstaller собирает плеер (Python + Qt).
-2. Рядом кладётся движок VLC из пакетов Ubuntu: libvlc, плагины и все их библиотеки,
-   кроме тех, что есть в любой системе (список исключений проекта AppImage).
-3. appimagetool упаковывает всё в один файл. Запуск — двойным щелчком, установка не нужна.
+1. PyInstaller builds the player (Python + Qt).
+2. The VLC engine from Ubuntu packages goes next to it: libvlc, plugins and all their libraries,
+   except those every system has (the AppImage project's exclude list).
+3. appimagetool packs everything into one file. Start it with a double click, no install needed.
 """
 import os
 import shutil
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build" / "linux"
 APPDIR = BUILD / "AppDir"
-APP = APPDIR / "opt" / "vlc-modern"
+APP = APPDIR / "opt" / "vorobix"
 LIBDIR = Path("/usr/lib/x86_64-linux-gnu")
 VLC_PRIV = LIBDIR / "vlc"
 SKIP_PLUGINS = {"gui", "control", "visualization"}
@@ -59,7 +59,7 @@ def ldd(p: Path):
             if path and path != "not" and os.path.isabs(path):
                 yield name.strip(), Path(path)
         elif "not found" in line:
-            print("  ! не найдено:", line.strip(), "для", p, flush=True)
+            print("  ! not found:", line.strip(), "for", p, flush=True)
 
 
 def main():
@@ -67,19 +67,19 @@ def main():
     BUILD.mkdir(parents=True)
     sys.path.insert(0, str(ROOT))
     import install
-    icon = BUILD / "vlc-modern.png"
+    icon = BUILD / "vorobix.png"
     icon.write_bytes(install._png(256))
 
-    print("1/4 Плеер (PyInstaller)", flush=True)
+    print("1/4 Player (PyInstaller)", flush=True)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
-        str(ROOT / "main.py"), "--name", "vlc-modern", "--windowed", "--onedir",
+        str(ROOT / "main.py"), "--name", "vorobix", "--windowed", "--onedir",
         "--distpath", BUILD / "dist", "--workpath", BUILD / "work", "--specpath", BUILD,
         "--exclude-module", "tkinter", "--exclude-module", "PySide6.QtQuick", "--exclude-module", "PySide6.QtQml",
         "--exclude-module", "PySide6.QtPdf", "--exclude-module", "PySide6.QtWebEngineCore", cwd=ROOT)
     APP.parent.mkdir(parents=True)
-    shutil.copytree(BUILD / "dist" / "vlc-modern", APP, symlinks=True)
+    shutil.copytree(BUILD / "dist" / "vorobix", APP, symlinks=True)
 
-    print("2/4 Движок VLC", flush=True)
+    print("2/4 VLC engine", flush=True)
     vlib = APP / "vlc" / "lib"
     vlib.mkdir(parents=True)
     for pat in ("libvlc.so.5*", "libvlccore.so.9*"):
@@ -96,7 +96,7 @@ def main():
     if lua.exists():
         shutil.copytree(lua, APP / "vlc" / "lua")
 
-    print("3/4 Зависимости", flush=True)
+    print("3/4 Dependencies", flush=True)
     excl = excludelist()
     have = {p.name for p in APP.rglob("*") if p.is_file()}
     elves = [p for p in (APP / "vlc").rglob("*") if p.is_file() and is_elf(p)]
@@ -116,11 +116,11 @@ def main():
             have.add(name)
             elves.append(vlib / name)
             copied += 1
-    print(f"  скопировано библиотек: {copied}", flush=True)
+    print(f"  libraries copied: {copied}", flush=True)
     for p in vlib.iterdir():
         p.chmod(p.stat().st_mode | stat.S_IWUSR)
         subprocess.run(["strip", "--strip-unneeded", str(p)], capture_output=True)
-    # кэш плагинов: без него VLC при каждом запуске перебирает все ~400 плагинов
+    # plugin cache: without it VLC goes through all ~400 plugins on every start
     gen = VLC_PRIV / "vlc-cache-gen"
     run(gen, APP / "vlc" / "plugins", env={**os.environ, "LD_LIBRARY_PATH": str(vlib)})
 
@@ -128,26 +128,26 @@ def main():
     (APPDIR / "AppRun").write_text(
         "#!/bin/sh\n"
         'HERE="$(dirname "$(readlink -f "$0")")"\n'
-        'export LD_LIBRARY_PATH="$HERE/opt/vlc-modern/vlc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-        'export VLC_PLUGIN_PATH="$HERE/opt/vlc-modern/vlc/plugins"\n'
-        'export VLC_DATA_PATH="$HERE/opt/vlc-modern/vlc"\n'
-        '# видео libVLC рисует только в окно X11 (в Wayland — через XWayland)\n'
+        'export LD_LIBRARY_PATH="$HERE/opt/vorobix/vlc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+        'export VLC_PLUGIN_PATH="$HERE/opt/vorobix/vlc/plugins"\n'
+        'export VLC_DATA_PATH="$HERE/opt/vorobix/vlc"\n'
+        '# libVLC draws video only into X11 windows (on Wayland through XWayland)\n'
         'export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"\n'
-        'exec "$HERE/opt/vlc-modern/vlc-modern" "$@"\n', encoding="utf-8")
+        'exec "$HERE/opt/vorobix/vorobix" "$@"\n', encoding="utf-8")
     (APPDIR / "AppRun").chmod(0o755)
-    shutil.copy2(icon, APPDIR / "vlc-modern.png")
-    (APPDIR / "vlc-modern.desktop").write_text(
-        "[Desktop Entry]\nType=Application\nName=VLC Modern\nComment=Modern media player\n"
-        "Exec=vlc-modern %F\nIcon=vlc-modern\nTerminal=false\nCategories=AudioVideo;Player;Video;\n"
+    shutil.copy2(icon, APPDIR / "vorobix.png")
+    (APPDIR / "vorobix.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Vorobix\nComment=Modern media player\n"
+        "Exec=vorobix %F\nIcon=vorobix\nTerminal=false\nCategories=AudioVideo;Player;Video;\n"
         "MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;audio/mpeg;audio/flac;\n",
         encoding="utf-8")
     tool = BUILD / "appimagetool"
     urllib.request.urlretrieve(APPIMAGETOOL_URL, tool)
     tool.chmod(0o755)
-    out = ROOT / "dist" / "VLC-Modern-x86_64.AppImage"
+    out = ROOT / "dist" / "Vorobix-x86_64.AppImage"
     out.parent.mkdir(exist_ok=True)
     run(tool, "--appimage-extract-and-run", "--no-appstream", APPDIR, out, env={**os.environ, "ARCH": "x86_64"})
-    print(f"\nГотово: {out}  ({out.stat().st_size / 1024 / 1024:.0f} МБ)", flush=True)
+    print(f"\nDone: {out}  ({out.stat().st_size / 1024 / 1024:.0f} MB)", flush=True)
 
 
 if __name__ == "__main__":

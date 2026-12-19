@@ -1,4 +1,4 @@
-"""Переиспользуемые нарисованные вручную виджеты."""
+"""Reusable hand-drawn widgets."""
 import time
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QDialog, QFrame, Q
                                QPushButton, QSizePolicy, QToolTip, QVBoxLayout, QWidget)
 
 import theme as T
+from i18n import tr
 
 
 def fmt_time(ms):
@@ -61,7 +62,7 @@ class IconButton(QAbstractButton):
 
 
 class PlayButton(QAbstractButton):
-    """Круглая кнопка «играть/пауза» в центре панели."""
+    """Round play/pause button in the middle of the bar."""
 
     def __init__(self, parent=None, size=44):
         super().__init__(parent)
@@ -70,7 +71,7 @@ class PlayButton(QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setToolTip("Воспроизвести / пауза (Пробел)")
+        self.setToolTip(tr("Play / pause") + " (" + tr("Space") + ")")
 
     def set_playing(self, v):
         if v != self.playing:
@@ -86,7 +87,7 @@ class PlayButton(QAbstractButton):
         p.drawEllipse(r)
         isz = round(self.width() * 0.4)
         pm = T.icon_pixmap("pause" if self.playing else "play", T.ON_ACCENT, isz, self.devicePixelRatioF())
-        dx = 0 if self.playing else 1.5   # треугольник визуально по центру
+        dx = 0 if self.playing else 1.5   # the triangle looks centered
         p.drawPixmap(QPointF((self.width() - isz) / 2 + dx, (self.height() - isz) / 2), pm)
 
 
@@ -118,10 +119,10 @@ class SeekBar(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         th = 12 if (self.underMouse() or self._drag) else 10
-        tr = QRectF(0, (h - th) / 2, w, th)
+        track_r = QRectF(0, (h - th) / 2, w, th)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(T.TRACK))
-        p.drawRoundedRect(tr, 3, 3)
+        p.drawRoundedRect(track_r, 3, 3)
         x = self._v * w
         if x > 0:
             g = QLinearGradient(0, 0, w, 0)
@@ -129,11 +130,11 @@ class SeekBar(QWidget):
             g.setColorAt(1, QColor(T.ACCENT_DIM))
             p.setBrush(g)
             path = QPainterPath()
-            path.addRoundedRect(QRectF(0, tr.top(), x, th), 3, 3)
+            path.addRoundedRect(QRectF(0, track_r.top(), x, th), 3, 3)
             p.drawPath(path)
         if self._hover is not None and not self._drag:
             p.setBrush(QColor(255, 255, 255, 70))
-            p.drawRect(QRectF(self._hover - 0.75, tr.top(), 1.5, th))
+            p.drawRect(QRectF(self._hover - 0.75, track_r.top(), 1.5, th))
         if self.enabled_seek:
             hw, hh = 6, th + 6
             hx = max(0, min(w - hw, x - hw / 2))
@@ -179,7 +180,7 @@ class VolumeBar(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.value = 80
         self.muted = False
-        self.setToolTip("Громкость (колёсико мыши)")
+        self.setToolTip(tr("Volume (mouse wheel)"))
 
     def set_value(self, v, emit=False):
         v = max(0, min(100, int(round(v))))
@@ -280,7 +281,7 @@ class Segmented(QFrame):
 
 
 class OptionRow(QAbstractButton):
-    """Строка выбора с галочкой, как в панели дорожек."""
+    """Option row with a check mark, as in the tracks panel."""
 
     def __init__(self, text, checked=False, parent=None, icon=None):
         super().__init__(parent)
@@ -306,7 +307,7 @@ class OptionRow(QAbstractButton):
             p.drawRoundedRect(QRectF(self.rect()), 6, 6)
         dpr = self.devicePixelRatioF()
         on = self.isChecked() and not self._icon
-        if on:   # выбранный пункт — подсветка и оранжевая полоска слева, как в «Медиаплеере»
+        if on:   # selected item: highlight and an orange stripe on the left, like Windows Media Player
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(255, 255, 255, 18))
             p.drawRoundedRect(QRectF(self.rect()), 6, 6)
@@ -337,7 +338,7 @@ def hline():
 
 
 class Popover(QWidget):
-    """Всплывающая панель над кнопкой нижней панели."""
+    """Popover above a bottom bar button."""
 
     def __init__(self, parent=None, width=None):
         super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -375,7 +376,7 @@ class Popover(QWidget):
 
 
 class FramelessDialog(QDialog):
-    """Тёмный диалог со скруглёнными углами и своей шапкой."""
+    """Dark dialog with rounded corners and its own title bar."""
 
     def __init__(self, title, parent=None):
         super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -392,7 +393,7 @@ class FramelessDialog(QDialog):
         self.title_label.setObjectName("h2")
         hl.addWidget(self.title_label)
         hl.addStretch(1)
-        x = IconButton("close", "Закрыть", 30, 16)
+        x = IconButton("close", tr("Close"), 30, 16)
         x.clicked.connect(self.reject)
         hl.addWidget(x)
         outer.addWidget(head)
