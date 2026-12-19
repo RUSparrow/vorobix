@@ -25,7 +25,7 @@ jobs:
           $FF -y -f lavfi -i testsrc2=size=720x1280:rate=30 -f lavfi -i sine=f=440 -t 30 \
             -c:v mpeg4 -q:v 4 -c:a aac vertical.mp4
       - uses: actions/upload-artifact@v4
-        with: { name: testmedia, path: "*.mp4" }
+        with: { name: testmedia, path: "*.mp4", retention-days: 1 }
 
   linux:
     needs: testmedia
@@ -78,6 +78,7 @@ jobs:
         if: always()
         with:
           name: linux
+          retention-days: 14
           path: |
             dist/Vorobix-x86_64.AppImage
             selftest-linux-*
@@ -151,6 +152,7 @@ jobs:
         if: always()
         with:
           name: macos-${{ matrix.os }}
+          retention-days: 14
           path: |
             dist/*.dmg
             selftest-macos-*
