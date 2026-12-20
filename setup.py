@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zipfile
@@ -75,16 +76,33 @@ def _force_remove(func, path, _exc):
     func(path)
 
 
-def clear_target(folder=TARGET):
+def _remove_contents(folder):
+    for p in folder.iterdir():
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p, onexc=_force_remove)
+        else:
+            _force_remove(os.unlink, p, None)
+
+
+def clear_target(folder=TARGET, remove_folder=False):
+    """Deletes everything inside the folder. The folder itself stays: when the player starts the update,
+    the installer (and its PyInstaller parent process) inherits the player's working folder, which is
+    this folder, and Windows does not let anyone delete a folder that is a process's working folder."""
     if not folder.exists():
         return
-    for attempt in range(5):
+    for attempt in range(6):
         try:
-            shutil.rmtree(folder, onexc=_force_remove)
-            return
+            _remove_contents(folder)
+            break
         except OSError:
+            if attempt == 5:
+                raise
             time.sleep(0.6)
-    shutil.rmtree(folder, onexc=_force_remove)
+    if remove_folder:
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
 
 
 def remove_legacy_install():
@@ -93,7 +111,7 @@ def remove_legacy_install():
         return
     try:
         stop_processes(running_from_target(LEGACY_TARGET))
-        clear_target(LEGACY_TARGET)
+        clear_target(LEGACY_TARGET, remove_folder=True)
     except OSError:
         pass   # if it fails, do not block the install; the old folder just stays
 
@@ -278,5 +296,6 @@ def gui():
 
 
 if __name__ == "__main__":
+    os.chdir(tempfile.gettempdir())   # do not keep the install folder busy (see clear_target)
     set_language("auto")
     sys.exit(silent() if "/S" in [a.upper() for a in sys.argv[1:]] else gui())

@@ -249,7 +249,9 @@ class Updater(QObject):
 
     def _install_setup(self, path):
         # The installer waits for this window to close, replaces the files and starts the player again.
-        subprocess.Popen([str(path), "/S", "/RUN"], creationflags=0x00000008 | 0x00000200)  # DETACHED | NEW_GROUP
+        # cwd: not the install folder, or the installer could not replace it (a working folder is locked).
+        subprocess.Popen([str(path), "/S", "/RUN"], cwd=str(Path(path).parent),
+                         creationflags=0x00000008 | 0x00000200)  # DETACHED | NEW_GROUP
         self.finished.emit("restart")
 
     def _install_appimage(self, path):
