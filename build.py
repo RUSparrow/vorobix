@@ -25,7 +25,23 @@ APP = BUILD / "app" / "Vorobix"
 VLC_DIR = Path(os.environ.get("VLC_DIR", r"C:\Program Files\VideoLAN\VLC"))
 
 # VLC plugins the embedded player does not need: VLC's own interface (Qt5, skins) and so on.
-SKIP_PLUGINS = {"gui", "control", "visualization"}
+# Also streaming and recording (access_output, stream_out, mux): the player only plays.
+SKIP_PLUGINS = {"gui", "control", "visualization", "access_output", "stream_out", "mux"}
+# Single plugins the player does not need: SRT/RIST/VNC streams, webcams and TV tuners, screen capture,
+# Blu-ray Java menus (need Java anyway).
+SKIP_PLUGIN_FILES = {"libaccess_srt_plugin.dll", "librist_plugin.dll", "libvnc_plugin.dll", "libdshow_plugin.dll",
+                     "libdtv_plugin.dll", "libscreen_plugin.dll", "libbluray-j2se-1.4.1.jar",
+                     "libbluray-awt-j2se-1.4.1.jar"}
+# Parts of Qt that PyInstaller copies but the player does not use (about 40 MB unpacked):
+# QML/Quick (pulled in by the virtual keyboard plugin), PDF (image plugin), software OpenGL, Qt's own
+# translations (the player has its own), OpenSSL for Qt (Qt uses Windows' own TLS, "schannel").
+# Paths are relative to the player folder; * matches any characters.
+UNUSED_QT = ["_internal/PySide6/Qt6Quick*", "_internal/PySide6/Qt6Qml*", "_internal/PySide6/Qt6Pdf*",
+             "_internal/PySide6/Qt6VirtualKeyboard*", "_internal/PySide6/Qt6OpenGL*",
+             "_internal/PySide6/opengl32sw.dll", "_internal/PySide6/translations",
+             "_internal/PySide6/plugins/platforminputcontexts", "_internal/PySide6/plugins/imageformats/qpdf.dll",
+             "_internal/PySide6/plugins/tls/qopensslbackend.dll", "_internal/PySide6/plugins/tls/qcertonlybackend.dll",
+             "_internal/libcrypto-3-x64.dll", "_internal/libssl-3-x64.dll"]
 PLUGIN_MTIME = 1735689600   # 2025-01-01, same constant in setup.py
 
 
@@ -59,6 +75,9 @@ def main():
                 "--exclude-module", "tkinter",
                 "--exclude-module", "PySide6.QtWebEngineCore", "--exclude-module", "PySide6.QtQuick",
                 "--exclude-module", "PySide6.QtQml", "--exclude-module", "PySide6.QtPdf")
+    for pattern in UNUSED_QT:
+        for p in APP.glob(pattern):
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
 
     print("3/4 VLC engine", flush=True)
     dst = APP / "vlc"
@@ -67,7 +86,8 @@ def main():
         shutil.copy2(VLC_DIR / f, dst / f)
     shutil.copytree(VLC_DIR / "lua", dst / "lua")  # YouTube and other link parsing for "Network stream"
     shutil.copytree(VLC_DIR / "plugins", dst / "plugins",
-                    ignore=lambda d, names: [n for n in names if Path(d) == VLC_DIR / "plugins" and n in SKIP_PLUGINS])
+                    ignore=lambda d, names: [n for n in names if n in SKIP_PLUGIN_FILES
+                                             or (Path(d) == VLC_DIR / "plugins" and n in SKIP_PLUGINS)])
     # The plugin cache of the installed VLC also lists the folders we dropped, so rebuild it.
     # VLC checks each plugin's date against the cache. Unpacking changes dates, so here and in the
     # installer every plugin gets the same date. Otherwise the cache does not match and VLC loads
@@ -85,7 +105,8 @@ def main():
 
     print("4/4 Installer", flush=True)
     payload = BUILD / "payload.zip"
-    with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    # LZMA: about 20% smaller than ZIP_DEFLATED; unpacking takes 2-3 s.
+    with zipfile.ZipFile(payload, "w", zipfile.ZIP_LZMA) as z:
         for p in sorted(APP.rglob("*")):
             if p.is_file():
                 z.write(p, p.relative_to(APP))
@@ -100,7 +121,7 @@ def make_setup(ico):
                 "--distpath", DIST, "--workpath", BUILD / "work-setup", "--specpath", BUILD,
                 "--add-data", f"{payload}{sep}.", "--add-data", f"{ico}{sep}.",
                 "--add-data", f"{BUILD / 'vorobix-256.png'}{sep}.",
-                "--exclude-module", "PySide6", "--exclude-module", "vlc")
+                "--hidden-import", "lzma", "--exclude-module", "PySide6", "--exclude-module", "vlc")
 
     out = DIST / "Vorobix Setup.exe"
     print(f"\nDone: {out}  ({out.stat().st_size / 1024 / 1024:.0f} MB)")
