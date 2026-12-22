@@ -106,6 +106,8 @@ Test with VOROBIX_UPDATE_URL=file:///path/release.json (same shape as GitHub's a
 
 ## Releases
 
-`gh release create vX.Y.Z` with the Windows installer, AppImage, macOS dmg(s), APK and vlc-3.0.24.tar.xz
-(copy it from an earlier release). Bump install.VERSION and android versionCode/versionName: the tag must match
+Push the new version to main, wait until `windows`, `build` and `android` are green, write the notes to
+release-notes.md, then run the `release` workflow (release.yml) with the three run ids. It collects the installer,
+AppImage, dmgs and APK from those runs, copies vlc-3.0.24.tar.xz from the latest release and publishes vX.Y.Z.
+Bump install.VERSION and android versionCode/versionName: the tag must match
 them, or the apps keep offering the update. Keep the asset names above (Setup .exe, AppImage, arm64/intel dmg, apk).

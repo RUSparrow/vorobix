@@ -1,0 +1,54 @@
+# Publishes a release from finished runs of the windows, build and android workflows. Notes: release-notes.md.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows_run: { description: Run id of the windows workflow, required: true }
+      build_run: { description: Run id of the build workflow (Linux and macOS), required: true }
+      android_run: { description: Run id of the android workflow, required: true }
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINDOWS_RUN: ${{ inputs.windows_run }}
+      BUILD_RUN: ${{ inputs.build_run }}
+      ANDROID_RUN: ${{ inputs.android_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the files and publish
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' install.py)
+          grep -q "versionName = \"$version\"" android/app/build.gradle.kts
+          check() {   # run id, workflow file: a green run of that workflow on main, built from this version
+            read -r path branch result sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" \
+              --jq '[.path, .head_branch, .conclusion, .head_sha] | join(" ")')
+            echo "$2: $path $branch $result $sha"
+            [ "$path $branch $result" = ".github/workflows/$2 main success" ]
+            gh api "repos/$GITHUB_REPOSITORY/contents/install.py?ref=$sha" -H "Accept: application/vnd.github.raw" \
+              | grep -q "^VERSION = \"$version\""
+          }
+          check "$WINDOWS_RUN" windows.yml
+          check "$BUILD_RUN" build.yml
+          check "$ANDROID_RUN" android.yml
+          mkdir dl files
+          gh run download "$WINDOWS_RUN" -n windows -D dl/windows
+          gh run download "$BUILD_RUN" -n linux -D dl/linux
+          gh run download "$BUILD_RUN" -n macos-macos-15 -D dl/mac-arm
+          gh run download "$BUILD_RUN" -n macos-macos-15-intel -D dl/mac-intel
+          gh run download "$ANDROID_RUN" -n android-release-apk -D dl/android
+          find dl -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.apk' \) -exec mv -t files {} +
+          gh release download -p 'vlc-*.tar.xz' -D files
+          ls -l files
+          for f in "Vorobix-Setup-$version.exe" Vorobix-x86_64.AppImage Vorobix-macOS-arm64.dmg \
+                   Vorobix-macOS-intel.dmg Vorobix-Android.apk; do test -s "files/$f"; done
+          [ "$(ls files | wc -l)" = 6 ]
+          gh release create "v$version" files/* --target "$GITHUB_SHA" --title "Vorobix $version — Windows, Linux, macOS, Android" --notes-file release-notes.md
