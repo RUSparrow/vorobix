@@ -4,7 +4,7 @@ Vorobix (formerly "VLC Modern") is a modern-looking media player on the VLC engi
 (code, comments, README, release notes, commit and PR text) is in plain, simple English ("download the installer,
 click Install"). The app itself is translated into 14 languages (see Languages below).
 
-Repo: https://github.com/RUSparrow/vorobix (private for now). License GPL-3.0-or-later; bundled third-party
+Repo: https://github.com/RUSparrow/vorobix (public). License GPL-3.0-or-later; bundled third-party
 components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches the VLC source tarball.
 
 ## Desktop (Windows, Linux, macOS) — Python 3.12 + PySide6 + python-vlc
@@ -54,8 +54,23 @@ Things that were hard to find:
 - Some old NVIDIA recordings (2021) really have one audio track as VLC sees them. Use the "Desktop 2023…" files to
   test mixing.
 
-Build Windows: `.venv\Scripts\python.exe build.py` (set PYTHONIOENCODING=utf-8 when output is piped).
+Build Windows: GitHub Actions `windows` workflow (artifact `windows`: installer + self-test). Use this one for
+releases. Locally: `.venv\Scripts\python.exe build.py` (set PYTHONIOENCODING=utf-8 when output is piped).
 Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-test JSON + screenshots).
+
+## Windows signing (SignPath Foundation)
+
+Status: prepared, not active. The owner has to apply at https://signpath.org/apply and be accepted; until then
+releases are unsigned. SignPath signs only files built by GitHub Actions on GitHub's machines.
+- After acceptance, in SignPath: project slug `vorobix`, signing policy slug `release-signing`, artifact configuration
+  from packaging/windows/signpath-artifact-configuration.xml, GitHub.com trusted build system linked to the project.
+- In GitHub: repository variable SIGNPATH_ORGANIZATION_ID and secret SIGNPATH_API_TOKEN.
+- For a release: run the `windows` workflow on main with "sign" on. It makes two signing requests, Vorobix.exe first
+  and then the installer around it, and waits up to 2 hours for the owner to approve each one in SignPath.
+- SignPath checks ProductName and ProductVersion. build.py version_file() writes them from install.VERSION.
+- SignPath needs the "Code signing policy" and "Privacy" sections in README.md. Keep them true: if the app starts
+  sending anything new over the network, update "Privacy".
+- packaging/windows/requirements.txt pins the versions named in THIRD-PARTY-NOTICES.md. Change both together.
 
 ## Languages
 

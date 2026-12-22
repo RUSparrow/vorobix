@@ -1,5 +1,5 @@
 # Builds Vorobix for Linux (AppImage) and macOS (.dmg) with a self-test. Android: android.yml.
-# The Windows installer is built locally: python build.py
+# Windows: windows.yml.
 name: build
 
 on:

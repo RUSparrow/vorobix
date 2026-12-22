@@ -73,14 +73,14 @@ def version_file(name, description):
 
 def main():
     sys.path.insert(0, str(ROOT))
+    # install.py imports python-vlc, which must find libVLC even if VLC is only unpacked, not installed.
+    os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(VLC_DIR / "libvlc.dll"))
     if "--pack-only" in sys.argv:
         if not (APP / "Vorobix.exe").exists():
             sys.exit("Run build.py --app-only first")
         return pack(BUILD / "vorobix.ico")
     if not (VLC_DIR / "libvlc.dll").exists():
         sys.exit(f"VLC not found in {VLC_DIR} (set the path in the VLC_DIR variable)")
-    # install.py imports python-vlc, which must find libVLC even if VLC is only unpacked, not installed.
-    os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(VLC_DIR / "libvlc.dll"))
     setup_only = "--setup-only" in sys.argv and (BUILD / "payload.zip").exists()
     if setup_only:  # the player did not change: rebuild only the installer
         ico = BUILD / "vorobix.ico"

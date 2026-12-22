@@ -22,6 +22,33 @@ You don't need anything else: the VLC engine is already inside.
 
 To remove it on Windows: Settings → Apps → Installed apps → Vorobix → Uninstall.
 
+## Code signing policy
+
+The Windows files are not signed yet, so Windows may show "Windows protected your PC". Click **More info**, then
+**Run anyway**. We are applying for free code signing for open source projects:
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [RUSparrow](https://github.com/RUSparrow)
+- Approvers: [RUSparrow](https://github.com/RUSparrow)
+
+The Windows installer is built from this repository by GitHub Actions
+([`windows.yml`](.github/workflows/windows.yml)). Every signature is approved by hand. Only Vorobix's own files
+(`Vorobix.exe` and the installer) will be signed; libraries from other projects are included unchanged.
+
+## Privacy
+
+Vorobix has no accounts, ads or statistics. Your history and settings stay on your device.
+
+It goes online only for these things:
+
+- **Update check.** The app asks GitHub (`api.github.com`) for the number of the latest version. GitHub sees your IP
+  address, as with any web page ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
+  On a computer you can turn this off in Settings → General → Check for updates. A new version is downloaded only when
+  you click **Update**.
+- **Links and streams you open yourself.** The player connects to the address you give it.
+
 ## Languages
 
 Vorobix speaks English, Русский, Українська, Español, Português, Français, Deutsch, Italiano, Polski, Türkçe,
@@ -50,8 +77,8 @@ Build the Windows installer:
 .\.venv\Scripts\python.exe build.py
 ```
 
-GitHub Actions builds the Linux AppImage and macOS .dmg (`.github/workflows/build.yml`) and the Android app
-(`.github/workflows/android.yml`, source in `android/`).
+GitHub Actions builds the Windows installer (`.github/workflows/windows.yml`), the Linux AppImage and macOS .dmg
+(`.github/workflows/build.yml`) and the Android app (`.github/workflows/android.yml`, source in `android/`).
 
 All text in the code is English, wrapped in `tr("...")` (see `i18n.py`). After changing `translations/`, run
 `python tools/android_strings.py` to update the Android app as well.
