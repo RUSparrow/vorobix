@@ -1,0 +1,160 @@
+# Builds the Windows installer, installs it on a clean machine and plays test videos.
+# If SignPath is set up (repository variable SIGNPATH_ORGANIZATION_ID and secret SIGNPATH_API_TOKEN), a run started
+# by hand with "sign" also signs Vorobix.exe and the installer. See "Windows signing" in CLAUDE.md.
+name: windows
+
+on:
+  push:
+    branches: [main, claude/project-thread-lq2ms7]
+    paths: ["*.py", "translations/**", "requirements.txt", "packaging/windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign with SignPath
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHONIOENCODING: utf-8
+  VLC_VERSION: 3.0.24
+
+jobs:
+  testmedia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Test videos (16:9 with two audio tracks, vertical 9:16)
+        run: |
+          pip install imageio-ffmpeg
+          FF=$(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
+          $FF -y -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=f=440 -f lavfi -i sine=f=660 -t 30 \
+            -map 0 -map 1 -map 2 -c:v mpeg4 -q:v 4 -c:a aac \
+            -metadata:s:a:0 title="System sounds" -metadata:s:a:1 title="Microphone" \
+            -disposition:a:0 default -disposition:a:1 default wide.mp4
+          $FF -y -f lavfi -i testsrc2=size=720x1280:rate=30 -f lavfi -i sine=f=440 -t 30 \
+            -c:v mpeg4 -q:v 4 -c:a aac vertical.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: testmedia, path: "*.mp4" }
+
+  windows:
+    needs: testmedia
+    runs-on: windows-2022
+    env:
+      SIGN: ${{ github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main' }}
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12.10" }
+      - name: VLC (engine, official build)
+        run: |
+          $zip = "$env:RUNNER_TEMP\vlc.zip"
+          $url = "https://download.videolan.org/pub/videolan/vlc/$env:VLC_VERSION/win64/vlc-$env:VLC_VERSION-win64.zip"
+          curl.exe -fsSL --retry 5 -o $zip $url
+          if ($LASTEXITCODE) { throw "VLC download failed" }
+          $want = ((curl.exe -fsSL --retry 5 "$url.sha256") -split '\s+')[0]
+          $have = (Get-FileHash $zip -Algorithm SHA256).Hash
+          "sha256 $have"
+          if ($have -ne $want) { throw "VLC checksum mismatch: expected $want" }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "VLC_DIR=$env:RUNNER_TEMP\vlc-$env:VLC_VERSION" >> $env:GITHUB_ENV
+      - name: Build the player
+        run: |
+          pip install -r packaging/windows/requirements.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python build.py --app-only
+          if ($LASTEXITCODE) { exit 1 }
+          $v = (Get-Item build\app\Vorobix\Vorobix.exe).VersionInfo.ProductVersion
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Vorobix.exe to sign
+        id: player
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-player, path: build/app/Vorobix/Vorobix.exe, if-no-files-found: error }
+      - name: Sign Vorobix.exe
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: vorobix
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.player.outputs.artifact-id }}
+          parameters: |
+            version: "${{ env.VERSION }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: build/app/Vorobix
+
+      - name: Build the installer
+        run: |
+          python build.py --pack-only
+          if ($LASTEXITCODE) { exit 1 }
+          mkdir out | Out-Null
+          Move-Item "dist\Vorobix Setup.exe" "out\Vorobix-Setup-$env:VERSION.exe"
+
+      - name: Installer to sign
+        id: setup
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-installer, path: out/*.exe, if-no-files-found: error }
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: vorobix
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          parameters: |
+            version: "${{ env.VERSION }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: out
+
+      - uses: actions/download-artifact@v4
+        with: { name: testmedia, path: testmedia }
+      - name: Install silently and check the files
+        run: |
+          $setup = Get-Item "out\Vorobix-Setup-$env:VERSION.exe"
+          $p = Start-Process $setup /S -PassThru
+          if (-not $p.WaitForExit(180000)) { throw "installer did not finish" }
+          if ($p.ExitCode) { throw "installer exit code $($p.ExitCode)" }
+          $exe = Get-Item "$env:LOCALAPPDATA\Programs\Vorobix\Vorobix.exe"
+          foreach ($f in $setup, $exe) {
+            $i = $f.VersionInfo
+            $s = Get-AuthenticodeSignature $f
+            "$($f.Name): $($i.ProductName) $($i.ProductVersion), signature $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($i.ProductName -ne "Vorobix" -or $i.ProductVersion -ne $env:VERSION) { throw "wrong file details" }
+            if ($env:SIGN -eq "true" -and $s.Status -ne "Valid") { throw "not signed: $($f.Name)" }
+          }
+      - name: Self-test of the installed player
+        run: |
+          foreach ($v in "wide", "vertical") {
+            $env:VLCMODERN_SELFTEST = "$PWD\selftest-windows-$v.json"
+            $p = Start-Process "$env:LOCALAPPDATA\Programs\Vorobix\Vorobix.exe" "`"$PWD\testmedia\$v.mp4`"" -PassThru
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); "timeout" }
+            if (Test-Path $env:VLCMODERN_SELFTEST) { Get-Content $env:VLCMODERN_SELFTEST } else { "NO SELFTEST OUTPUT" }
+          }
+          @'
+          import json, sys
+          ok = True
+          for v in ("wide", "vertical"):
+              d = json.load(open(f"selftest-windows-{v}.json", encoding="utf-8"))
+              ok &= d["state"] == "State.Playing" and bool(d["has_vout"]) and d["time_ms_after"] > d["time_ms"]
+          sys.exit(0 if ok else 1)
+          '@ | python -
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            out/*.exe
+            selftest-windows-*

@@ -2,6 +2,8 @@
 
     .venv\\Scripts\\python.exe build.py               - everything
     .venv\\Scripts\\python.exe build.py --setup-only  - only the installer (after changes to setup.py)
+    build.py --app-only   - steps 1-3: only the player folder (build\\app\\Vorobix)
+    build.py --pack-only  - step 4: the installer from that folder. CI signs Vorobix.exe between the two.
 
 1. Draws the icon.
 2. PyInstaller builds the player into a folder (Vorobix.exe + Python/Qt libraries).
@@ -54,9 +56,31 @@ def pyinstaller(*args):
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN", *args)
 
 
+def version_file(name, description):
+    """Name and version shown in the file's Properties. SignPath signs only files that have them."""
+    from install import NAME, VERSION
+    nums = tuple(([int(x) for x in VERSION.split(".")] + [0, 0, 0, 0])[:4])
+    strings = {"CompanyName": NAME, "ProductName": NAME, "ProductVersion": VERSION, "FileVersion": VERSION,
+               "FileDescription": description, "OriginalFilename": f"{name}.exe", "InternalName": name,
+               "LegalCopyright": "GPL-3.0-or-later"}
+    table = ", ".join(f"StringStruct({k!r}, {v!r})" for k, v in strings.items())
+    path = BUILD / f"{name}.version.txt"
+    path.write_text(f"VSVersionInfo(ffi=FixedFileInfo(filevers={nums}, prodvers={nums}), "
+                    f"kids=[StringFileInfo([StringTable('040904B0', [{table}])]), "
+                    f"VarFileInfo([VarStruct('Translation', [1033, 1200])])])\n", encoding="utf-8")
+    return path
+
+
 def main():
+    sys.path.insert(0, str(ROOT))
+    if "--pack-only" in sys.argv:
+        if not (APP / "Vorobix.exe").exists():
+            sys.exit("Run build.py --app-only first")
+        return pack(BUILD / "vorobix.ico")
     if not (VLC_DIR / "libvlc.dll").exists():
         sys.exit(f"VLC not found in {VLC_DIR} (set the path in the VLC_DIR variable)")
+    # install.py imports python-vlc, which must find libVLC even if VLC is only unpacked, not installed.
+    os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(VLC_DIR / "libvlc.dll"))
     setup_only = "--setup-only" in sys.argv and (BUILD / "payload.zip").exists()
     if setup_only:  # the player did not change: rebuild only the installer
         ico = BUILD / "vorobix.ico"
@@ -65,12 +89,12 @@ def main():
     BUILD.mkdir()
 
     print("1/4 Icon", flush=True)
-    sys.path.insert(0, str(ROOT))
     import install
     ico = install.make_icon(BUILD / "vorobix.ico")
 
     print("2/4 Player", flush=True)
     pyinstaller("main.py", "--name", "Vorobix", "--windowed", "--onedir", "--icon", ico,
+                "--version-file", version_file("Vorobix", "Vorobix media player"),
                 "--distpath", BUILD / "app", "--workpath", BUILD / "work", "--specpath", BUILD,
                 "--exclude-module", "tkinter",
                 "--exclude-module", "PySide6.QtWebEngineCore", "--exclude-module", "PySide6.QtQuick",
@@ -103,6 +127,11 @@ def main():
     for f in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
         shutil.copy2(ROOT / f, APP / f)
 
+    if "--app-only" not in sys.argv:
+        pack(ico)
+
+
+def pack(ico):
     print("4/4 Installer", flush=True)
     payload = BUILD / "payload.zip"
     # LZMA: about 20% smaller than ZIP_DEFLATED; unpacking takes 2-3 s.
@@ -118,6 +147,7 @@ def make_setup(ico):
     DIST.mkdir(exist_ok=True)
     sep = os.pathsep
     pyinstaller("setup.py", "--name", "Vorobix Setup", "--onefile", "--windowed", "--icon", ico,
+                "--version-file", version_file("Vorobix Setup", "Vorobix installer"),
                 "--distpath", DIST, "--workpath", BUILD / "work-setup", "--specpath", BUILD,
                 "--add-data", f"{payload}{sep}.", "--add-data", f"{ico}{sep}.",
                 "--add-data", f"{BUILD / 'vorobix-256.png'}{sep}.",
