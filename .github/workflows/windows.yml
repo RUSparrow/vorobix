@@ -262,6 +262,46 @@ jobs:
             if (Test-Path "HKCU:\Software\$k") { throw "registry key stayed: $k" }
           }
           if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Vorobix.lnk") { throw "the shortcut stayed" }
+      - name: The same from 1.4.2, with a desktop shortcut and the person's own file in the program folder
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $setup = Get-Item "out\Vorobix-Setup-$env:VERSION.exe"
+          $app = "$env:LOCALAPPDATA\Programs\Vorobix"
+          $links = "$([Environment]::GetFolderPath('Desktop'))\Vorobix.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Vorobix.lnk"
+          gh release download v1.4.2 -R $env:GITHUB_REPOSITORY -p "Vorobix-Setup-1.4.2.exe" -D old
+          Start-Process "old\Vorobix-Setup-1.4.2.exe" "/S" -Wait
+          Set-Content "$app\my-archive.7z" "mine"
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($l in $links) { "before: $l, comment '$($shell.CreateShortcut($l).Description)'" }
+          Start-Process "$app\Vorobix.exe" -WorkingDirectory $app
+          Start-Sleep 12
+          $old = (Get-Process Vorobix).Id
+          Start-Process $setup "/S /RUN" -WorkingDirectory $env:TEMP
+          Start-Sleep 1
+          "player asked to close: $((Get-Process Vorobix).CloseMainWindow())"
+          $deadline = (Get-Date).AddSeconds(180)
+          do {
+            Start-Sleep 3
+            $new = Get-Process Vorobix -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $old -and $_.MainWindowHandle -ne 0 }
+          } until ($new -or (Get-Date) -gt $deadline)
+          if (-not $new) { throw "the player did not start again after the update" }
+          Start-Sleep 5
+          $v = "$((Get-Item "$app\Vorobix.exe").VersionInfo.ProductVersion)".Trim()
+          "now: $v"
+          if ($v -ne $env:VERSION) { throw "not updated" }
+          foreach ($l in $links) {
+            if (-not (Test-Path $l)) { throw "shortcut lost: $l" }
+            $c = $shell.CreateShortcut($l)
+            "after: $l -> $($c.TargetPath), comment '$($c.Description)'"
+            if ($c.TargetPath -ne "$app\Vorobix.exe" -or $c.Description) { throw "the old shortcut stayed" }
+          }
+          $new | Stop-Process -Force
+          Start-Sleep 2
+          Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          $left = (Get-ChildItem $app -Recurse -File).Name
+          "left after uninstall: $left"
+          if ("$left" -ne "my-archive.7z") { throw "only the person's own file must stay" }
       - name: Build provenance
         if: github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@v2
