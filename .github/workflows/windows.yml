@@ -26,6 +26,7 @@ env:
   # The same as in vlc-3.0.24-win64.zip.sha256 on download.videolan.org
   VLC_SHA256: fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323
   INNO_VERSION: 6.7.1
+  INNO_SHA256: 4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0
 
 jobs:
   testmedia:
@@ -76,7 +77,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Inno Setup download failed" }
           $s = Get-AuthenticodeSignature $exe
           "sha256 $((Get-FileHash $exe).Hash), signature $($s.Status) $($s.SignerCertificate.Subject)"
-          if ($s.Status -ne "Valid") { throw "Inno Setup is not signed" }
+          if ($s.Status -ne "Valid" -or (Get-FileHash $exe).Hash -ne $env:INNO_SHA256) { throw "wrong Inno Setup file" }
           $dir = "$env:RUNNER_TEMP\inno"
           Start-Process $exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dir`"" -Wait
           if (-not (Test-Path "$dir\ISCC.exe")) { throw "Inno Setup was not installed" }
@@ -188,6 +189,12 @@ jobs:
           $d = (Get-Item "$app\vlc\plugins\codec\libavcodec_plugin.dll").LastWriteTimeUtc
           if (([DateTimeOffset]$d).ToUnixTimeSeconds() -ne 1735689600) { throw "plugin date changed: $d" }
           Get-Process Vorobix | Stop-Process -Force
+      - name: What went wrong with the update
+        if: failure()
+        run: |
+          Get-Process | Where-Object { $_.Name -match "Vorobix|WerFault|unins" } | Format-Table Id, Name, StartTime, MainWindowHandle, MainWindowTitle
+          Get-ChildItem $env:TEMP -Filter "Setup Log*.txt" | Sort-Object LastWriteTime | ForEach-Object { "== $($_.Name)"; Get-Content $_ | Where-Object { $_ -notmatch "Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file|Extracting|Deleting file|Creating directory" } | Select-Object -Last 90 }
+          pip install -q pillow; python -c "from PIL import ImageGrab; ImageGrab.grab().save('installer-window.png')"
       - name: Installer window (picture)
         run: |
           pip install pillow

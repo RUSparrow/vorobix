@@ -38,6 +38,8 @@ SolidCompression=yes
 OutputDir={#OutDir}
 OutputBaseFilename=Vorobix-Setup-{#AppVersion}
 ; Windows closes the running player politely (it saves the history), then the files are replaced.
+; A log in %TEMP% ("Setup Log ….txt") in case an install goes wrong
+SetupLogging=yes
 CloseApplications=force
 RestartApplications=no
 ; VLC compares plugin dates with its cache (see PLUGIN_MTIME in build.py): the same moment in every time zone.
