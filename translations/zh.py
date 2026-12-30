@@ -181,4 +181,9 @@ T = {
     'Check for updates': '检查更新',
     'When a new version is out, a badge shows in the corner': '有新版本时，角落会出现一个图标',
     'Downloading. When it finishes, the installer opens: tap Update.': '正在下载。下载完成后会打开安装程序：点按“更新”。',
+    'This is the latest version': '这是最新版本',
+    'Checking for a new version…': '正在检查新版本…',
+    'Could not check for a new version': '无法检查新版本',
+    'Check now': '立即检查',
+    'latest version': '最新版本',
 }

@@ -137,6 +137,7 @@ def install_mode() -> str:
 class Updater(QObject):
     found = Signal(dict)              # {"version", "notes", "url", "page", "asset_name", "size"}
     progress = Signal(int, int)       # bytes done, total
+    checked = Signal(str)             # "newer", "latest" or "failed" (offline, GitHub did not answer)
     failed = Signal(str)
     finished = Signal(str)            # what happened, for the popover text
 
@@ -173,8 +174,9 @@ class Updater(QObject):
         return req
 
     # ── check ─────────────────────────────────────────────────────────
-    def check(self):
-        if self._check_reply is not None or not self.store.get("check_updates"):
+    def check(self, asked=False):
+        """asked: the person asked for it, so it runs even when the automatic check is off."""
+        if self._check_reply is not None or not (asked or self.store.get("check_updates")):
             return
         self._check_reply = self.net.get(self._request(API_URL))
         self._check_reply.finished.connect(self._on_checked)
@@ -183,14 +185,17 @@ class Updater(QObject):
         r, self._check_reply = self._check_reply, None
         r.deleteLater()
         if r.error() != QNetworkReply.NoError:
-            return          # offline or rate-limited: just try again later, quietly
+            self.checked.emit("failed")      # offline or rate-limited: just try again later, quietly
+            return
         import json
         try:
             data = json.loads(bytes(r.readAll()).decode("utf-8"))
+            tag = data["tag_name"]
         except Exception:
+            self.checked.emit("failed")
             return
-        tag = data.get("tag_name", "")
         if data.get("draft") or data.get("prerelease") or not is_newer(tag, self.local):
+            self.checked.emit("latest")
             return
         asset = pick_asset(data.get("assets"))
         self.info = {
@@ -203,6 +208,7 @@ class Updater(QObject):
             "digest": (asset.get("digest") or "") if asset else "",      # "sha256:…", counted by GitHub
         }
         self.found.emit(self.info)
+        self.checked.emit("newer")
 
     # ── download and install ──────────────────────────────────────────
     def busy(self):

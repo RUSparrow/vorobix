@@ -181,4 +181,9 @@ T = {
     'Check for updates': 'Güncellemeleri denetle',
     'When a new version is out, a badge shows in the corner': 'Yeni sürüm çıktığında köşede bir simge görünür',
     'Downloading. When it finishes, the installer opens: tap Update.': "İndiriliyor. Bitince yükleyici açılır: Güncelle'ye dokunun.",
+    'This is the latest version': 'Bu en son sürüm',
+    'Checking for a new version…': 'Yeni sürüm denetleniyor…',
+    'Could not check for a new version': 'Yeni sürüm denetlenemedi',
+    'Check now': 'Denetle',
+    'latest version': 'en son sürüm',
 }

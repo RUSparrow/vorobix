@@ -181,4 +181,9 @@ T = {
     'Check for updates': 'Nach Updates suchen',
     'When a new version is out, a badge shows in the corner': 'Wenn eine neue Version erscheint, zeigt sich ein Symbol in der Ecke',
     'Downloading. When it finishes, the installer opens: tap Update.': 'Wird heruntergeladen. Danach öffnet sich die Installation: tippe auf Aktualisieren.',
+    'This is the latest version': 'Das ist die neueste Version',
+    'Checking for a new version…': 'Suche nach einer neuen Version…',
+    'Could not check for a new version': 'Suche nach einer neuen Version fehlgeschlagen',
+    'Check now': 'Jetzt prüfen',
+    'latest version': 'neueste Version',
 }

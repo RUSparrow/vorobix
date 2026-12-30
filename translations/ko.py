@@ -181,4 +181,9 @@ T = {
     'Check for updates': '업데이트 확인',
     'When a new version is out, a badge shows in the corner': '새 버전이 나오면 모서리에 아이콘이 표시됩니다',
     'Downloading. When it finishes, the installer opens: tap Update.': "다운로드 중입니다. 완료되면 설치 프로그램이 열립니다. '업데이트'를 누르세요.",
+    'This is the latest version': '최신 버전입니다',
+    'Checking for a new version…': '새 버전 확인 중…',
+    'Could not check for a new version': '새 버전을 확인할 수 없습니다',
+    'Check now': '지금 확인',
+    'latest version': '최신 버전',
 }

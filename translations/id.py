@@ -181,4 +181,9 @@ T = {
     'Check for updates': 'Periksa pembaruan',
     'When a new version is out, a badge shows in the corner': 'Saat versi baru keluar, ikon muncul di pojok',
     'Downloading. When it finishes, the installer opens: tap Update.': 'Mengunduh. Setelah selesai, pemasang akan terbuka: ketuk Perbarui.',
+    'This is the latest version': 'Ini versi terbaru',
+    'Checking for a new version…': 'Memeriksa versi baru…',
+    'Could not check for a new version': 'Tidak dapat memeriksa versi baru',
+    'Check now': 'Periksa',
+    'latest version': 'versi terbaru',
 }

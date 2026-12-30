@@ -651,9 +651,54 @@ class AboutDialog(FramelessDialog):
         h.addWidget(t, 1)
         v.addLayout(h)
         v.addStretch(1)
+        # Is this the latest version? Checked when the window opens, or on a click if the automatic check is off.
+        self.win = win
+        self.up = win.updater
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.action = QPushButton()
+        self.action.clicked.connect(self._act)
         ok = QPushButton(tr("Close"))
         ok.clicked.connect(self.accept)
-        v.addWidget(ok, 0, Qt.AlignRight)
+        row = QHBoxLayout()
+        row.addWidget(self.status, 1)
+        row.addSpacing(12)
+        row.addWidget(self.action)
+        row.addWidget(ok)
+        v.addLayout(row)
+        self.up.checked.connect(self._show)
+        self.finished.connect(lambda _: self.up.checked.disconnect(self._show))
+        if self.up.info:
+            self._show("newer")
+        elif win.store.get("check_updates"):
+            self._check()
+        else:
+            self._show("off")
+
+    def _check(self):
+        self._show("checking")
+        self.up.check(asked=True)
+
+    def _show(self, state):
+        self.state = state
+        self.status.setText({
+            "checking": tr("Checking for a new version…"),
+            "latest": tr("This is the latest version"),
+            "failed": tr("Could not check for a new version"),
+            "newer": tr("Vorobix {v} is out", v=(self.up.info or {}).get("version", "")),
+        }.get(state, ""))
+        self.action.setVisible(state in ("newer", "failed", "off"))
+        self.action.setText({"newer": tr("Update"), "failed": tr("Try again")}.get(state, tr("Check now")))
+        self.action.setObjectName("accent" if state == "newer" else "")
+        self.action.style().unpolish(self.action)
+        self.action.style().polish(self.action)
+
+    def _act(self):
+        if self.state != "newer":
+            self._check()
+            return
+        self.accept()
+        self.win.update_pop.show_info(self.win.update_badge)
 
 
 # ── Main window ─────────────────────────────────────────────────────────

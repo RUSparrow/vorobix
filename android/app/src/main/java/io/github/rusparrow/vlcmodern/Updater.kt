@@ -102,6 +102,14 @@ object Updater {
         return releaseFrom(json, local)
     }
 
+    /** True when GitHub answered not long ago and had nothing newer; false when that is not known. */
+    fun isLatest(ctx: Context): Boolean {
+        val p = prefs(ctx)
+        val json = p.getString("json", null) ?: return false
+        return System.currentTimeMillis() - p.getLong("checked_at", 0) < RECHECK_MS &&
+            json.contains("tag_name") && releaseFrom(json, currentVersion(ctx)) == null
+    }
+
     private fun releaseFrom(json: String?, local: String): Release? {
         if (json == null) return null
         return try {
@@ -164,14 +172,25 @@ object Updater {
     }
 }
 
+/** "Vorobix 1.5.1 · latest version" under the title. The second part shows only when it is known to be true. */
+@Composable
+fun VersionLine(latest: Boolean) {
+    val ctx = LocalContext.current
+    val name = "Vorobix ${Updater.currentVersion(ctx)}"
+    Text(if (latest) "$name · ${stringResource(R.string.latest_version)}" else name, color = C.Muted, fontSize = 13.sp)
+}
+
 /** The badge: nothing at all until there is a newer version. */
 @Composable
-fun UpdateBadge() {
+fun UpdateBadge(onChecked: (latest: Boolean) -> Unit) {
     val ctx = LocalContext.current
     var release by remember { mutableStateOf<Updater.Release?>(null) }
     var open by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { release = withContext(Dispatchers.IO) { Updater.check(ctx) } }
+    LaunchedEffect(Unit) {
+        release = withContext(Dispatchers.IO) { Updater.check(ctx) }
+        onChecked(release == null && Updater.isLatest(ctx))
+    }
     val r = release ?: return
 
     Box {

@@ -181,4 +181,9 @@ T = {
     'Check for updates': 'Перевіряти оновлення',
     'When a new version is out, a badge shows in the corner': "Коли вийде нова версія, у куті з'явиться значок",
     'Downloading. When it finishes, the installer opens: tap Update.': 'Завантажую. Коли завантаження завершиться, відкриється встановлення: натисніть «Оновити».',
+    'This is the latest version': 'Це остання версія',
+    'Checking for a new version…': 'Перевіряю, чи є нова версія…',
+    'Could not check for a new version': 'Не вдалося перевірити, чи є нова версія',
+    'Check now': 'Перевірити',
+    'latest version': 'остання версія',
 }

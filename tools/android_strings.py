@@ -61,6 +61,7 @@ ANDROID = {
     "update_you_have": "You have {v}. Please update me, it takes about a minute. Your history and settings stay.",
     "update_downloading": "Downloading. When it finishes, the installer opens: tap Update.",
     "update": "Update",
+    "latest_version": "latest version",
     "later": "Later",
     "close": "Close",
 }

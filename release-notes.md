@@ -9,7 +9,7 @@
 | Android 8+ | `Vorobix-Android.apk`: open it on the phone and allow installing |
 
 **What's new**
-- The About window (Shift+F1) now shows the version of Vorobix.
+- The app shows its version and says if it is the latest one: on a computer in the About window (Shift+F1), on Android on the home screen.
 
 **New since 1.4.3**
 - Windows: a new installer, made with the well-known Inno Setup. The old one was home-made, and antivirus programs often distrust such installers.

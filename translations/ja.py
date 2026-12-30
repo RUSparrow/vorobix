@@ -181,4 +181,9 @@ T = {
     'Check for updates': 'アップデートを確認する',
     'When a new version is out, a badge shows in the corner': '新しいバージョンが出ると、隅にアイコンが表示されます',
     'Downloading. When it finishes, the installer opens: tap Update.': 'ダウンロード中です。終わるとインストーラーが開きます。「アップデート」をタップしてください。',
+    'This is the latest version': 'これは最新バージョンです',
+    'Checking for a new version…': '新しいバージョンを確認中…',
+    'Could not check for a new version': '新しいバージョンを確認できませんでした',
+    'Check now': '今すぐ確認',
+    'latest version': '最新バージョン',
 }

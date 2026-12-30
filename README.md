@@ -48,8 +48,8 @@ It goes online only for these things:
 
 - **Update check.** The app asks GitHub (`api.github.com`) for the number of the latest version. GitHub sees your IP
   address, as with any web page ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
-  On a computer you can turn this off in Settings → General → Check for updates. A new version is downloaded only when
-  you click **Update**.
+  On a computer you can turn this off in Settings → General → Check for updates; then the app asks only when you
+  click **Check now** in the About window. A new version is downloaded only when you click **Update**.
 - **Links and streams you open yourself.** The player connects to the address you give it.
 
 ## Languages
