@@ -158,7 +158,8 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if HasSwitch('/S') and not WizardSilent and ((CurPageID = wpReady) or (CurPageID = wpFinished)) then
-    WizardForm.NextButton.OnClick(WizardForm.NextButton);
+    { "The button was pressed", put in the queue: right now the window may not be on the screen yet }
+    PostMessage(WizardForm.Handle, $0111, 0, WizardForm.NextButton.Handle);
 end;
 
 { The player holds this mutex while it runs (main.py): its files cannot be removed until it is closed. }

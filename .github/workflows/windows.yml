@@ -203,6 +203,7 @@ jobs:
           Get-Process | Where-Object { $_.Name -match "Vorobix|WerFault|unins" } | Format-Table Id, Name, StartTime, MainWindowHandle, MainWindowTitle
           Get-ChildItem $env:TEMP -Filter "Setup Log*.txt" | Sort-Object LastWriteTime | ForEach-Object { "== $($_.Name)"; Get-Content $_ | Where-Object { $_ -notmatch "Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file|Extracting|Deleting file|Creating directory" } | Select-Object -Last 90 }
           pip install -q pillow; python -c "from PIL import ImageGrab; ImageGrab.grab().save('installer-window.png')"
+          python -c "import base64, io; from PIL import Image; b = io.BytesIO(); Image.open('installer-window.png').convert('RGB').save(b, 'JPEG', quality=45); print('PICTURE', base64.b64encode(b.getvalue()).decode())"
       - name: Installer window (picture)
         run: |
           pip install pillow
@@ -210,6 +211,7 @@ jobs:
           Start-Sleep 8
           python -c "from PIL import ImageGrab; ImageGrab.grab().save('installer-window.png')"
           Get-Process "Vorobix-Setup*" | Stop-Process -Force
+          python -c "import base64, io; from PIL import Image; b = io.BytesIO(); Image.open('installer-window.png').convert('RGB').save(b, 'JPEG', quality=45); print('PICTURE', base64.b64encode(b.getvalue()).decode())"
       - name: Self-test of the installed player
         run: |
           foreach ($v in "wide", "vertical") {
