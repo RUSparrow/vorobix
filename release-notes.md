@@ -2,17 +2,19 @@
 
 | System | File |
 |---|---|
-| Windows 10/11 | `Vorobix-Setup-1.4.3.exe`: open it and click **Install** |
+| Windows 10/11 | `Vorobix-Setup-1.5.0.exe`: open it and click **Install** |
 | Linux (x86_64) | `Vorobix-x86_64.AppImage`: allow running it as a program, then open it |
 | macOS Apple Silicon (M1–M4) | `Vorobix-macOS-arm64.dmg`: drag it to Applications; the first time, right-click → **Open** |
 | macOS Intel | `Vorobix-macOS-intel.dmg` |
 | Android 8+ | `Vorobix-Android.apk`: open it on the phone and allow installing |
 
 **What's new**
-- Windows: the installer is now built on GitHub from the public source code, not on a home computer. This is needed for a free code signing certificate.
-- Windows: the program files now show their name and version in Properties.
+- Windows: a new installer, made with the well-known Inno Setup. The old one was home-made, and antivirus programs often distrust such installers.
+- Windows: the program no longer uses hidden system commands to make shortcuts, update or uninstall itself.
+- Windows: parts of VLC and Qt that the player never used are gone.
+- Windows, Linux, macOS: before installing an update, the player checks that the downloaded file is exactly the one published on GitHub.
 
-The player itself works as before.
+The player itself works as before. Your history and settings stay.
 
 **Windows says "Windows protected your PC"?** The installer is not signed yet, so SmartScreen does not know it. Click **More info**, then **Run anyway**.
 

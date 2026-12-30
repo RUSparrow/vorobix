@@ -17,9 +17,9 @@ components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches 
 | widgets.py, theme.py | drawn widgets, palette, SVG icons |
 | i18n.py, translations/ | interface languages: tr("English text"), one file per language, system language by default |
 | tools/android_strings.py | writes android res/values*/strings.xml and locales_config.xml from translations/ |
-| install.py | Windows registration (HKCU): shortcuts, Open with, Uninstall entry; also draws the icon |
-| setup.py | Windows one-click installer (tkinter), embeds payload.zip |
-| build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC -> dist\Vorobix Setup.exe |
+| install.py | "Open with" entries (HKCU), shortcuts when run from source; VERSION; also draws the icon |
+| packaging/windows/vorobix.iss | Windows installer and uninstaller (Inno Setup 6.7): files, shortcuts, Installed apps entry |
+| build.py | Windows build: PyInstaller + VLC from C:\Program Files\VideoLAN\VLC + Inno Setup -> dist\Vorobix-Setup-X.Y.Z.exe |
 | packaging/linux/build_appimage.py | AppImage with libVLC + plugins + deps from Ubuntu 22.04 |
 | packaging/macos/build_app.py | .app + .dmg with libVLC from VLC.app (brew cask) |
 | updater.py | quiet updates: badge in the title bar, popover, download + install (Android: Updater.kt) |
@@ -28,18 +28,19 @@ Things that were hard to find:
 - The rename from "VLC Modern" to Vorobix kept every internal id that user data or updates depend on: Android
   applicationId/package io.github.rusparrow.vlcmodern and key alias vlcmodern (a new id would be a different app),
   the macOS bundle id, Qt application/organization name "VLCModern" (settings and history live under it) and
-  the VLCMODERN_SELFTEST variable. install.remove_legacy() and setup.remove_legacy_install() clean up the old
+  the VLCMODERN_SELFTEST variable. install.remove_legacy() and vorobix.iss clean up the old
   Windows shortcuts, registry keys and %LOCALAPPDATA%\Programs\VLC Modern. The logo (a sparrow whose wing is a
   play triangle) is defined three times: theme.ICONS["logo"], install.py (_BODY, _HEAD…) and android drawable
   ic_vorobix(_mono).xml. Keep them in step.
 - VLC's plugins.dat checks each plugin's mtime. Unzipping changed mtimes, so VLC loaded all ~350 plugins on every
-  start (first start 12.5 s). build.py and setup.py set every plugin's mtime to PLUGIN_MTIME.
+  start (first start 12.5 s). build.py sets every plugin's mtime to PLUGIN_MTIME and
+  vorobix.iss keeps it (TimeStampsInUTC).
 - QApplication.setAttribute(AA_DontCreateNativeWidgetSiblings) is required. Without it the title bar becomes a native
   window and Windows stops dragging the frameless window.
 - A FRAME margin around the layout keeps the resize edges outside the libVLC video window.
 - The Windows installer is kept small: build.py deletes Qt parts the player does not use (UNUSED_QT: QML/Quick,
   PDF, software OpenGL, Qt translations, Qt's OpenSSL; HTTPS for updates uses Windows' schannel), skips VLC
-  streaming/recording plugins (SKIP_PLUGINS, SKIP_PLUGIN_FILES) and packs payload.zip with LZMA (113 MB -> ~63 MB).
+  streaming/recording plugins (SKIP_PLUGINS, SKIP_PLUGIN_FILES) and Inno Setup packs with LZMA2.
   If a Qt feature stops working after a PySide6 update, check UNUSED_QT first.
 - Windows exit uses TerminateProcess. os._exit unloaded libVLC DLLs while its threads ran and crashed.
 - libVLC plays one audio ES per player. "All tracks together" runs extra players with :no-video and
@@ -57,6 +58,14 @@ Things that were hard to find:
 Build Windows: GitHub Actions `windows` workflow (artifact `windows`: installer + self-test). Use this one for
 releases. Locally: `.venv\Scripts\python.exe build.py` (set PYTHONIOENCODING=utf-8 when output is piped).
 Linux/macOS: GitHub Actions `build` workflow (artifacts: AppImage, dmg, self-test JSON + screenshots).
+
+## Antivirus false alarms
+
+Unsigned programs are judged by how they look, so do not bring back what looks like malware: a self-extracting Python
+installer (used up to 1.4.3), the ready-made PyInstaller bootloader (CI compiles it from source), hidden PowerShell or
+taskkill calls, VLC parts the player does not use. Fix the cause, never hide a feature from a scanner. The `windows`
+workflow installs 1.4.3, updates it, scans the result with Microsoft Defender and uninstalls it. The owner's own scan
+site (FileCheck, in the HomeLab repository) is a good second check. Only a signature removes the SmartScreen warning.
 
 ## Windows signing (SignPath Foundation)
 
@@ -78,7 +87,8 @@ All UI text in Python is English inside tr("...") from i18n.py; named placeholde
 translations/<code>.py holds T = {"English": "translation"}; a missing key falls back to English. Languages: en ru uk
 es pt fr de it pl tr id zh ja ko (list in i18n.LANGUAGES). The setting "language" ("auto" = system) is read in main()
 before any window is built, so never call tr() at import time (module constants stay English and are passed through
-tr() where they are shown). The installer (setup.py) has no Qt and detects the Windows UI language itself.
+tr() where they are shown). The Windows
+installer uses Inno Setup's own translations (Indonesian and Chinese are kept in packaging/windows/).
 Android: Kotlin uses getString(R.string.id); ids and their English text are in tools/android_strings.py, and the
 res/values-*/strings.xml files are generated by it. After adding a string anywhere, add it to every translations file
 and rerun the script.
@@ -98,8 +108,8 @@ to android/ and run `gradlew.bat assembleRelease` with JAVA_HOME = the JDK 21 in
 The apps read https://api.github.com/repos/RUSparrow/vorobix/releases/latest (desktop: 8 s after start and every
 6 h; Android: on the home screen, cached 6 h). If tag_name is newer than install.VERSION / versionName, an orange
 badge appears (desktop: next to the window buttons; Android: top right of the home screen). Nothing pops up by
-itself. "Update" picks the asset by name: Windows `*Setup*.exe` run as `/S /RUN` (setup.py waits for the player to
-close, installs, starts it again), Linux `*.AppImage` replaces $APPIMAGE and restarts, macOS `*arm64*.dmg` /
+itself. "Update" picks the asset by name: Windows `*Setup*.exe` run as `/VERYSILENT /RUN` (Inno Setup closes
+the player, installs, starts it again; versions up to 1.4.3 send `/S /RUN`, so vorobix.iss must keep accepting it), Linux `*.AppImage` replaces $APPIMAGE and restarts, macOS `*arm64*.dmg` /
 `*intel*.dmg` is saved to Downloads and opened, Android `*.apk` via DownloadManager + system installer (needs the
 same signing key). Drafts and pre-releases are ignored. Settings → General → "Check for updates" turns it off.
 Test with VOROBIX_UPDATE_URL=file:///path/release.json (same shape as GitHub's answer).

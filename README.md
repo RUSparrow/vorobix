@@ -37,6 +37,9 @@ The Windows installer is built from this repository by GitHub Actions
 ([`windows.yml`](.github/workflows/windows.yml)). Every signature is approved by hand. Only Vorobix's own files
 (`Vorobix.exe` and the installer) will be signed; libraries from other projects are included unchanged.
 
+You can check that the installer (1.5.0 or newer) was really built here and that nobody changed it. With the
+[GitHub command line tool](https://cli.github.com): `gh attestation verify Vorobix-Setup-….exe -R RUSparrow/vorobix`
+
 ## Privacy
 
 Vorobix has no accounts, ads or statistics. Your history and settings stay on your device.
@@ -73,7 +76,7 @@ Run from source on Windows (needs Python 3.10+ and 64-bit VLC 3.x):
 Build the Windows installer:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m pip install pyinstaller   # also install Inno Setup 6.7 from jrsoftware.org
 .\.venv\Scripts\python.exe build.py
 ```
 
