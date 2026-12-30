@@ -186,6 +186,10 @@ jobs:
           if (Test-Path "$keys\Vorobix") { throw "the old Installed apps entry stayed" }
           if ((Get-ItemProperty "$keys\Vorobix_is1").DisplayVersion -ne $env:VERSION) { throw "no Installed apps entry" }
           if (-not (Test-Path $start)) { throw "no Start menu shortcut" }
+          # Versions up to 1.4.3 wrote a comment that turned into "????" on some systems; the update makes new shortcuts.
+          $c = (New-Object -ComObject WScript.Shell).CreateShortcut($start)
+          "shortcut: $($c.TargetPath), comment '$($c.Description)'"
+          if ($c.TargetPath -ne "$app\Vorobix.exe" -or $c.Description) { throw "the old shortcut stayed" }
           if (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Vorobix.lnk") { throw "the update added a desktop shortcut" }
           if (-not (Test-Path "HKCU:\Software\Classes\Vorobix.Media\shell\open\command")) { throw "no Open with entry" }
           $d = (Get-Item "$app\vlc\plugins\codec\libavcodec_plugin.dll").LastWriteTimeUtc

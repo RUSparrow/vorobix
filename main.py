@@ -644,7 +644,8 @@ class AboutDialog(FramelessDialog):
         h.addWidget(logo)
         h.addSpacing(12)
         import vlc
-        t = QLabel(f"<b style='font-size:13pt'>{APP}</b><br>"
+        from updater import current_version
+        t = QLabel(f"<b style='font-size:13pt'>{APP} {current_version()}</b><br>"
                    f"<span style='color:{T.MUTED}'>{tr('A modern media player on the VLC engine')}<br>"
                    f"libVLC {vlc.libvlc_get_version().decode()}</span>")
         h.addWidget(t, 1)
