@@ -234,6 +234,14 @@ jobs:
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           if (-not (Test-Path $mp)) { "Defender is not on this machine"; exit 0 }
           & $mp -SignatureUpdate
+          # A clean result only counts if Defender really scans: it must find the harmless EICAR test file first.
+          $p = Get-MpPreference; "excluded: $($p.ExclusionPath -join ', '); engine on: $((Get-MpComputerStatus).AntivirusEnabled)"
+          $test = "$env:RUNNER_TEMP\defender-test"; New-Item -ItemType Directory $test | Out-Null
+          $text = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-' + 'TEST-FILE!$H+H*'
+          [IO.File]::WriteAllText("$test\test.com", $text)
+          & $mp -Scan -ScanType 3 -File $test -DisableRemediation
+          "Defender, test file: exit code $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 2) { throw "Defender did not find its test file, so its scan proves nothing" }
           foreach ($f in "$PWD\out", "$env:LOCALAPPDATA\Programs\Vorobix") {
             & $mp -Scan -ScanType 3 -File $f -DisableRemediation
             "Defender, ${f}: exit code $LASTEXITCODE"
