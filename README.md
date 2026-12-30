@@ -12,7 +12,7 @@ VLC is a trademark of VideoLAN.
 
 | System | File | How to install |
 |---|---|---|
-| Windows 10/11 | `Vorobix-Setup-….exe` | Open it and click **Install**. |
+| Windows 10/11 | `Vorobix-Setup-….exe` | Open it, click **Next**, then **Finish**. |
 | Linux (x86_64) | `Vorobix-x86_64.AppImage` | Right-click → Properties → allow running it as a program (or `chmod +x`), then open it. |
 | macOS (Apple M1–M4) | `Vorobix-macOS-arm64.dmg` | Open it and drag Vorobix to Applications. The first time, right-click the app and choose **Open**. |
 | macOS (Intel) | `Vorobix-macOS-intel.dmg` | Same as above. |

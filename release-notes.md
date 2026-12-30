@@ -2,7 +2,7 @@
 
 | System | File |
 |---|---|
-| Windows 10/11 | `Vorobix-Setup-1.5.0.exe`: open it and click **Install** |
+| Windows 10/11 | `Vorobix-Setup-1.5.0.exe`: open it, click **Next**, then **Finish** |
 | Linux (x86_64) | `Vorobix-x86_64.AppImage`: allow running it as a program, then open it |
 | macOS Apple Silicon (M1–M4) | `Vorobix-macOS-arm64.dmg`: drag it to Applications; the first time, right-click → **Open** |
 | macOS Intel | `Vorobix-macOS-intel.dmg` |
