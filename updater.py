@@ -5,13 +5,14 @@ If there is a newer version, a small orange "update" badge appears next to the w
 A click opens a popover: "A new version is out" with "Update" and "Later".
 
 "Update" downloads the new build and installs it:
-    Windows  — "Vorobix Setup.exe" /S /RUN: the installer waits for the player to close, installs, starts it again
+    Windows  — the new installer with /VERYSILENT /RUN: it closes the player, installs, starts it again
     Linux    — the new AppImage replaces the running one ($APPIMAGE), then the player restarts
     macOS    — the .dmg is saved to Downloads and opened (drag the app to Applications)
     other    — (running from sources) the release page opens in the browser
 
 VOROBIX_UPDATE_URL=<url of a JSON like GitHub's releases/latest> overrides the source (for testing).
 """
+import hashlib
 import os
 import platform
 import re
@@ -111,6 +112,17 @@ def short_notes(body: str, limit=4, lang=None) -> str:
     return "\n".join(out)
 
 
+def digest_ok(path, digest) -> bool:
+    """Is the file the same as the one published on GitHub? No digest in the answer: nothing to compare."""
+    if not digest:
+        return True
+    kind, _, want = digest.partition(":")
+    if kind != "sha256":
+        return True
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest() == want.lower()
+
+
 def install_mode() -> str:
     """How this copy can update itself: 'setup', 'appimage', 'dmg' or 'page'."""
     if IS_WIN and FROZEN:
@@ -188,6 +200,7 @@ class Updater(QObject):
             "url": asset.get("browser_download_url") if asset else None,
             "asset_name": asset.get("name") if asset else None,
             "size": asset.get("size", 0) if asset else 0,
+            "digest": (asset.get("digest") or "") if asset else "",      # "sha256:…", counted by GitHub
         }
         self.found.emit(self.info)
 
@@ -242,6 +255,10 @@ class Updater(QObject):
             self._target.unlink(missing_ok=True)
             self.failed.emit(tr("The download was incomplete."))
             return
+        if not digest_ok(self._target, self.info.get("digest")):
+            self._target.unlink(missing_ok=True)
+            self.failed.emit(tr("The downloaded file is damaged."))
+            return
         try:
             getattr(self, f"_install_{mode}")(self._target)
         except Exception as ex:
@@ -250,7 +267,7 @@ class Updater(QObject):
     def _install_setup(self, path):
         # The installer waits for this window to close, replaces the files and starts the player again.
         # cwd: not the install folder, or the installer could not replace it (a working folder is locked).
-        subprocess.Popen([str(path), "/S", "/RUN"], cwd=str(Path(path).parent),
+        subprocess.Popen([str(path), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RUN"], cwd=str(Path(path).parent),
                          creationflags=0x00000008 | 0x00000200)  # DETACHED | NEW_GROUP
         self.finished.emit("restart")
 

@@ -1440,36 +1440,19 @@ def linux_integrate():
         pass
 
 
-def setup_command(app) -> int:
-    """--register (called by the installer) and --uninstall ("Uninstall" in Windows Settings)."""
+def setup_command() -> int:
+    """--register and --unregister, called by the installer and the uninstaller (packaging/windows/vorobix.iss)."""
     import install
-    if "--register" in sys.argv:
-        install.install(desktop_shortcut="--no-desktop" not in sys.argv)
-        # Warm-up: the first engine start after install is slow (Windows scans the new files).
-        # Let it happen now, under the installer's progress bar, not when the person opens a video.
-        try:
-            Engine(Store())
-        except Exception:
-            pass
+    if "--unregister" in sys.argv:
+        install.uninstall()
         return 0
-    quiet = "--quiet" in sys.argv
-    if not quiet:
-        box = QMessageBox(QMessageBox.Question, tr("Uninstall Vorobix"),
-                          tr("Remove Vorobix from this computer?") + "\n\n" +
-                          tr("Your watch history and settings are kept in case you install it again."),
-                          QMessageBox.Yes | QMessageBox.No)
-        box.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
-        box.button(QMessageBox.Yes).setText(tr("Uninstall"))
-        box.button(QMessageBox.No).setText(tr("Cancel"))
-        if box.exec() != QMessageBox.Yes:
-            return 1
-    install.uninstall()
-    if install.FROZEN:
-        install.remove_folder_after_exit()
-    if not quiet:
-        done = QMessageBox(QMessageBox.Information, tr("Uninstall Vorobix"), tr("Vorobix has been removed."), QMessageBox.Ok)
-        done.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
-        done.exec()
+    install.install()
+    # Warm-up: the first engine start after install is slow (Windows scans the new files).
+    # Let it happen now, under the installer's progress bar, not when the person opens a video.
+    try:
+        Engine(Store())
+    except Exception:
+        pass
     return 0
 
 
@@ -1501,8 +1484,10 @@ def main():
     app.setPalette(pal)
     chevron = T.write_asset_icons(data_dir() / "assets")
     app.setStyleSheet(T.stylesheet(chevron))
-    if IS_WIN and ("--register" in sys.argv or "--uninstall" in sys.argv):
-        os._exit(setup_command(app))
+    if IS_WIN and ("--register" in sys.argv or "--unregister" in sys.argv):
+        os._exit(setup_command())
+    if IS_WIN:   # the uninstaller looks for it to know that the player is open; Windows frees it when we exit
+        ctypes.windll.kernel32.CreateMutexW(None, False, "Vorobix.Player.Running")
     if os.environ.get("APPIMAGE"):
         linux_integrate()
     files = [a for a in sys.argv[1:] if not a.startswith("-")]

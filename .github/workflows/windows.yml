@@ -17,12 +17,15 @@ on:
 permissions:
   contents: read
   actions: read
+  id-token: write        # build provenance: GitHub's signed record of what was built, from which commit
+  attestations: write
 
 env:
   PYTHONIOENCODING: utf-8
   VLC_VERSION: 3.0.24
   # The same as in vlc-3.0.24-win64.zip.sha256 on download.videolan.org
   VLC_SHA256: fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323
+  INNO_VERSION: 6.7.1
 
 jobs:
   testmedia:
@@ -65,10 +68,31 @@ jobs:
           if ($have -ne $env:VLC_SHA256) { throw "VLC checksum mismatch" }
           Expand-Archive $zip $env:RUNNER_TEMP
           "VLC_DIR=$env:RUNNER_TEMP\vlc-$env:VLC_VERSION" >> $env:GITHUB_ENV
-      - name: Build the player
+      - name: Inno Setup (makes the installer)
         run: |
-          pip install -r packaging/windows/requirements.txt
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          $tag = "is-" + $env:INNO_VERSION.Replace(".", "_")
+          curl.exe -fsSL --retry 5 -o $exe "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe"
+          if ($LASTEXITCODE) { throw "Inno Setup download failed" }
+          $s = Get-AuthenticodeSignature $exe
+          "sha256 $((Get-FileHash $exe).Hash), signature $($s.Status) $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne "Valid") { throw "Inno Setup is not signed" }
+          $dir = "$env:RUNNER_TEMP\inno"
+          Start-Process $exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dir`"" -Wait
+          if (-not (Test-Path "$dir\ISCC.exe")) { throw "Inno Setup was not installed" }
+          "INNO_DIR=$dir" >> $env:GITHUB_ENV
+      - name: Build the player
+        env:
+          # The starter inside Vorobix.exe is compiled here from PyInstaller's source. The ready-made one from PyPI is
+          # the same file in thousands of programs, bad ones too, so antivirus programs often distrust it.
+          PYINSTALLER_COMPILE_BOOTLOADER: 1
+        run: |
+          pip install --no-binary pyinstaller -r packaging/windows/requirements.txt
           if ($LASTEXITCODE) { exit 1 }
+          pip download --no-deps --only-binary :all: -d $env:RUNNER_TEMP\wheel (Select-String "^pyinstaller==" packaging/windows/requirements.txt).Line
+          Expand-Archive (Get-Item $env:RUNNER_TEMP\wheel\*.whl | Copy-Item -Destination $env:RUNNER_TEMP\wheel.zip -PassThru) $env:RUNNER_TEMP\wheel\x
+          $own = python -c "import PyInstaller, os; print(os.path.join(os.path.dirname(PyInstaller.__file__), 'bootloader', 'Windows-64bit-intel', 'runw.exe'))"
+          if ((Get-FileHash $own).Hash -eq (Get-FileHash "$env:RUNNER_TEMP\wheel\x\PyInstaller\bootloader\Windows-64bit-intel\runw.exe").Hash) { throw "ready-made bootloader" }
           python build.py --app-only
           if ($LASTEXITCODE) { exit 1 }
           $v = (Get-Item build\app\Vorobix\Vorobix.exe).VersionInfo.ProductVersion
@@ -98,7 +122,7 @@ jobs:
           python build.py --pack-only
           if ($LASTEXITCODE) { exit 1 }
           mkdir out | Out-Null
-          Move-Item "dist\Vorobix Setup.exe" "out\Vorobix-Setup-$env:VERSION.exe"
+          Move-Item "dist\Vorobix-Setup-$env:VERSION.exe" out
 
       - name: Installer to sign
         id: setup
@@ -121,20 +145,56 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with: { name: testmedia, path: testmedia }
-      - name: Install silently and check the files
+      - name: Install 1.4.3, then update it the way its own Update button does
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          function Run($file, $arguments, $seconds) {
+            $p = Start-Process $file $arguments -PassThru
+            if (-not $p.WaitForExit($seconds * 1000)) { throw "$file $arguments did not finish" }
+            "$file ${arguments}: exit code $($p.ExitCode)"
+          }
           $setup = Get-Item "out\Vorobix-Setup-$env:VERSION.exe"
-          $p = Start-Process $setup /S -PassThru
-          if (-not $p.WaitForExit(180000)) { throw "installer did not finish" }
-          if ($p.ExitCode) { throw "installer exit code $($p.ExitCode)" }
-          $exe = Get-Item "$env:LOCALAPPDATA\Programs\Vorobix\Vorobix.exe"
-          foreach ($f in $setup, $exe) {
+          $app = "$env:LOCALAPPDATA\Programs\Vorobix"
+          $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Vorobix.lnk"
+          $keys = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          gh release download v1.4.3 -R $env:GITHUB_REPOSITORY -p "Vorobix-Setup-1.4.3.exe" -D old
+          Run "old\Vorobix-Setup-1.4.3.exe" "/S /NODESKTOP" 180
+          "left from the old version" > "$app\_internal\old-file.txt"
+          tzutil /s "Tokyo Standard Time"      # plugin dates must not depend on the time zone
+          Start-Process "$app\Vorobix.exe" -WorkingDirectory $app
+          Start-Sleep 12
+          $old = (Get-Process Vorobix).Id
+          Start-Process $setup "/S /RUN" -WorkingDirectory $env:TEMP
+          $deadline = (Get-Date).AddSeconds(180)
+          do {
+            Start-Sleep 3
+            $new = Get-Process Vorobix -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $old -and $_.MainWindowHandle -ne 0 }
+          } until ($new -or (Get-Date) -gt $deadline)
+          if (-not $new) { throw "the player did not start again after the update" }
+          Start-Sleep 5
+          foreach ($f in $setup, (Get-Item "$app\Vorobix.exe")) {
             $i = $f.VersionInfo
             $s = Get-AuthenticodeSignature $f
             "$($f.Name): $($i.ProductName) $($i.ProductVersion), signature $($s.Status) $($s.SignerCertificate.Subject)"
-            if ($i.ProductName -ne "Vorobix" -or $i.ProductVersion -ne $env:VERSION) { throw "wrong file details" }
+            if ("$($i.ProductName)".Trim() -ne "Vorobix" -or "$($i.ProductVersion)".Trim() -ne $env:VERSION) { throw "wrong file details" }
             if ($env:SIGN -eq "true" -and $s.Status -ne "Valid") { throw "not signed: $($f.Name)" }
           }
+          if (Test-Path "$app\_internal\old-file.txt") { throw "old files stayed" }
+          if (Test-Path "$keys\Vorobix") { throw "the old Installed apps entry stayed" }
+          if ((Get-ItemProperty "$keys\Vorobix_is1").DisplayVersion -ne $env:VERSION) { throw "no Installed apps entry" }
+          if (-not (Test-Path $start)) { throw "no Start menu shortcut" }
+          if (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Vorobix.lnk") { throw "the update added a desktop shortcut" }
+          if (-not (Test-Path "HKCU:\Software\Classes\Vorobix.Media\shell\open\command")) { throw "no Open with entry" }
+          $d = (Get-Item "$app\vlc\plugins\codec\libavcodec_plugin.dll").LastWriteTimeUtc
+          if (([DateTimeOffset]$d).ToUnixTimeSeconds() -ne 1735689600) { throw "plugin date changed: $d" }
+          Get-Process Vorobix | Stop-Process -Force
+      - name: Installer window (picture)
+        run: |
+          pip install pillow
+          $p = Start-Process "out\Vorobix-Setup-$env:VERSION.exe" -PassThru
+          Start-Sleep 8
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('installer-window.png')"
+          Get-Process "Vorobix-Setup*" | Stop-Process -Force
       - name: Self-test of the installed player
         run: |
           foreach ($v in "wide", "vertical") {
@@ -152,10 +212,36 @@ jobs:
           sys.exit(0 if ok else 1)
           '@ | python -
           if ($LASTEXITCODE) { exit 1 }
+      - name: Scan with Microsoft Defender
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (-not (Test-Path $mp)) { "Defender is not on this machine"; exit 0 }
+          & $mp -SignatureUpdate
+          foreach ($f in "$PWD\out", "$env:LOCALAPPDATA\Programs\Vorobix") {
+            & $mp -Scan -ScanType 3 -File $f -DisableRemediation
+            "Defender, ${f}: exit code $LASTEXITCODE"
+            if ($LASTEXITCODE -eq 2) { throw "Defender found something" }
+          }
+          exit 0
+      - name: Uninstall
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Vorobix"
+          Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path $app) { Get-ChildItem $app -Recurse | Select-Object -First 20 FullName; throw "the program folder stayed" }
+          foreach ($k in "Microsoft\Windows\CurrentVersion\Uninstall\Vorobix_is1", "Classes\Vorobix.Media") {
+            if (Test-Path "HKCU:\Software\$k") { throw "registry key stayed: $k" }
+          }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Vorobix.lnk") { throw "the shortcut stayed" }
+      - name: Build provenance
+        if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v2
+        with: { subject-path: "out/*.exe" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows
           path: |
             out/*.exe
+            installer-window.png
             selftest-windows-*
