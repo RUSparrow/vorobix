@@ -166,6 +166,8 @@ jobs:
           Start-Sleep 12
           $old = (Get-Process Vorobix).Id
           Start-Process $setup "/S /RUN" -WorkingDirectory $env:TEMP
+          Start-Sleep 1
+          "player asked to close: $((Get-Process Vorobix).CloseMainWindow())"
           $deadline = (Get-Date).AddSeconds(180)
           do {
             Start-Sleep 3
@@ -188,7 +190,13 @@ jobs:
           if (-not (Test-Path "HKCU:\Software\Classes\Vorobix.Media\shell\open\command")) { throw "no Open with entry" }
           $d = (Get-Item "$app\vlc\plugins\codec\libavcodec_plugin.dll").LastWriteTimeUtc
           if (([DateTimeOffset]$d).ToUnixTimeSeconds() -ne 1735689600) { throw "plugin date changed: $d" }
-          Get-Process Vorobix | Stop-Process -Force
+          # The next update will come from 1.5.0 itself, with other switches; here the player is still open.
+          $old = (Get-Process Vorobix).Id
+          Run $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RUN" 180
+          Start-Sleep 12
+          $new = Get-Process Vorobix -ErrorAction SilentlyContinue
+          if (-not $new -or $new.Id -eq $old) { throw "the silent update did not restart the player" }
+          $new | Stop-Process -Force
       - name: What went wrong with the update
         if: failure()
         run: |

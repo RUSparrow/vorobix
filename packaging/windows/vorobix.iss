@@ -6,7 +6,8 @@
 ;   Vorobix-Setup-1.5.0.exe /VERYSILENT    - silent install
 ;   /RUN        - start the player afterwards (the player's own "Update" button)
 ;   /NODESKTOP  - no desktop shortcut
-;   /S          - the silent switch of versions up to 1.4.3: their "Update" button starts us with "/S /RUN"
+;   /S          - sent by the "Update" button of versions up to 1.4.3 ("/S /RUN"). Inno Setup has no such switch, so
+;                 the window opens, installs without questions and closes by itself
 
 [Setup]
 AppId=Vorobix
@@ -80,8 +81,8 @@ Name: "{userdesktop}\Vorobix"; Filename: "{app}\Vorobix.exe"; AppUserModelID: "V
 
 [Run]
 Filename: "{app}\Vorobix.exe"; Parameters: "--register"; Flags: waituntilterminated
-Filename: "{app}\Vorobix.exe"; Description: "{cm:LaunchProgram,Vorobix}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Vorobix.exe"; Flags: nowait; Check: HasSwitch('/RUN')
+Filename: "{app}\Vorobix.exe"; Description: "{cm:LaunchProgram,Vorobix}"; Flags: nowait postinstall skipifsilent; Check: OfferStart
+Filename: "{app}\Vorobix.exe"; Flags: nowait; Check: StartAfterSilent
 
 [UninstallRun]
 Filename: "{app}\Vorobix.exe"; Parameters: "--unregister"; Flags: waituntilterminated; RunOnceId: "unregister"
@@ -108,23 +109,56 @@ begin
     Result := WizardIsTaskSelected('desktopicon');
 end;
 
-{ Old "/S": start this same installer again with Inno Setup's own silent switch. }
+function StartAfterSilent: Boolean;
+begin
+  Result := WizardSilent and HasSwitch('/RUN');
+end;
+
+function OfferStart: Boolean;
+begin
+  Result := HasSwitch('/RUN') or not HasSwitch('/S');
+end;
+
+function PlayerFileIsBusy: Boolean;
+var
+  F: TFileStream;
+begin
+  Result := False;
+  if not FileExists(ExpandConstant('{localappdata}\Programs\Vorobix\Vorobix.exe')) then
+    exit;
+  try
+    F := TFileStream.Create(ExpandConstant('{localappdata}\Programs\Vorobix\Vorobix.exe'), fmOpenReadWrite);
+    F.Free;
+  except
+    Result := True;
+  end;
+end;
+
+{ An update: the player that started us is closing right now, give it up to 15 seconds.
+  If it is still open after that, Inno Setup itself offers to close it. }
 function InitializeSetup: Boolean;
 var
-  Params: String;
-  Code: Integer;
+  I: Integer;
 begin
   Result := True;
-  if HasSwitch('/S') and not WizardSilent then
-  begin
-    Params := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART';
-    if HasSwitch('/RUN') then
-      Params := Params + ' /RUN';
-    if HasSwitch('/NODESKTOP') then
-      Params := Params + ' /NODESKTOP';
-    Exec(ExpandConstant('{srcexe}'), Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
-    Result := False;
-  end;
+  if HasSwitch('/RUN') then
+    for I := 1 to 30 do
+    begin
+      if not PlayerFileIsBusy then
+        break;
+      Sleep(500);
+    end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := HasSwitch('/S') and (PageID = wpSelectTasks);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if HasSwitch('/S') and not WizardSilent and ((CurPageID = wpReady) or (CurPageID = wpFinished)) then
+    WizardForm.NextButton.OnClick(WizardForm.NextButton);
 end;
 
 { The player holds this mutex while it runs (main.py): its files cannot be removed until it is closed. }
