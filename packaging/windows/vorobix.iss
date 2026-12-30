@@ -72,6 +72,11 @@ Type: filesandordirs; Name: "{app}\vlc"
 ; The program under its old name; history and settings are stored elsewhere and are kept
 Type: filesandordirs; Name: "{localappdata}\Programs\VLC Modern"
 
+[Dirs]
+; Inno Setup only removes folders it made itself; after an update from 1.4.3 this one was already there.
+; It is removed only when empty, so files the user put there stay.
+Name: "{app}"; Flags: uninsalwaysuninstall
+
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

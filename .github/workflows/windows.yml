@@ -245,7 +245,7 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Vorobix"
           Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           Start-Sleep 5
-          if (Test-Path $app) { Get-ChildItem $app -Recurse | Select-Object -First 20 FullName; throw "the program folder stayed" }
+          if (Test-Path $app) { "left:"; Get-ChildItem $app -Recurse | Select-Object -First 20 | ForEach-Object { $_.FullName }; throw "the program folder stayed" }
           foreach ($k in "Microsoft\Windows\CurrentVersion\Uninstall\Vorobix_is1", "Classes\Vorobix.Media") {
             if (Test-Path "HKCU:\Software\$k") { throw "registry key stayed: $k" }
           }
