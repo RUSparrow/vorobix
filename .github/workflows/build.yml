@@ -78,7 +78,7 @@ jobs:
         if: always()
         with:
           name: linux
-          retention-days: 14
+          retention-days: 1
           path: |
             dist/Vorobix-x86_64.AppImage
             selftest-linux-*
@@ -152,7 +152,7 @@ jobs:
         if: always()
         with:
           name: macos-${{ matrix.os }}
-          retention-days: 14
+          retention-days: 1
           path: |
             dist/*.dmg
             selftest-macos-*

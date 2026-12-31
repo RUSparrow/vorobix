@@ -39,6 +39,19 @@ jobs:
           check "$WINDOWS_RUN" windows.yml
           check "$BUILD_RUN" build.yml
           check "$ANDROID_RUN" android.yml
+          need() {   # run id, artifact name: the build file must still be there (they are deleted after 1 day)
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts" \
+              --jq "[.artifacts[] | select(.name == \"$2\" and (.expired | not))] | length")
+            if [ "$n" != 1 ]; then
+              echo "::error::Build file '$2' of run $1 is gone (build files are kept 1 day). Run that workflow on main again and use the new run id."
+              exit 1
+            fi
+          }
+          need "$WINDOWS_RUN" windows
+          need "$BUILD_RUN" linux
+          need "$BUILD_RUN" macos-macos-15
+          need "$BUILD_RUN" macos-macos-15-intel
+          need "$ANDROID_RUN" android-release-apk
           mkdir dl files
           gh run download "$WINDOWS_RUN" -n windows -D dl/windows
           gh run download "$BUILD_RUN" -n linux -D dl/linux
