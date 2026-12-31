@@ -1,0 +1,29 @@
+# Deletes finished workflow runs (with their logs and files) older than 14 days, so the Actions list and storage stay small.
+# Releases are not touched: they keep their own copies of the files.
+name: cleanup
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete old finished runs
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "Deleting finished runs created before $cutoff"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?status=completed&created=<$cutoff&per_page=100" \
+            --jq '.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"') | .id' > ids.txt
+          while read -r id; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "deleted $id"
+          done < ids.txt
+          echo "Deleted $(wc -l < ids.txt) runs"
