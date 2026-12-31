@@ -31,7 +31,7 @@ ICO = HERE / "assets" / "vorobix.ico"
 APP_EXE = "Vorobix.Player"          # key in HKCU\Software\Classes\Applications
 PROGID = "Vorobix.Media"
 NAME = "Vorobix"
-VERSION = "1.5.2"
+VERSION = "1.6.0"
 # "Installed apps" entry written by our own installer up to 1.4.3; Inno Setup has its own (Vorobix_is1)
 OLD_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vorobix"
 # The program used to be called "VLC Modern": these entries and shortcuts are removed when Vorobix is installed.

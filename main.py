@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
 
 import i18n
 import theme as T
+import videocheck
 from i18n import tr
 from engine import SUB_EXT, VIDEO_EXT, AUDIO_EXT, PLAYLIST_EXT, Engine, Store, data_dir, display_name, is_media, natural_key
 from library import SECTION_ICON, SECTION_TITLE, HomePage, LibraryPanel, Rail, styled_menu
@@ -566,7 +567,24 @@ class SettingsDialog(FramelessDialog):
         v.addStretch(1)
 
         v = page(tr("Playback").upper())
-        row(v, tr("Hardware decoding"), toggle("hw_decoding", True), tr("Less load on the processor"))
+        hw = Toggle(s.get("hw_decoding"))
+        hw.toggled.connect(lambda on: (s.set("hw_decoding", on), win.engine.reset_video_mode()))
+        row(v, tr("Hardware decoding"), hw, tr("Less load on the processor"))
+        mode = QPushButton(tr("Pick again"))
+        mode.clicked.connect(lambda: win.engine.reset_video_mode())
+        mode_hint = QLabel()
+
+        def show_mode(name=None):
+            mode_hint.setText(tr("Now: {m}", m=name or videocheck.label(win.engine.video_mode())))
+        show_mode()
+        win.engine.videoModeChanged.connect(show_mode)
+        self.finished.connect(lambda *_: win.engine.videoModeChanged.disconnect(show_mode))
+        row(v, tr("Video mode"), mode,
+            tr("If blue stripes appear at the edges of the video, the player picks another mode by itself"))
+        mode_hint.setObjectName("muted")
+        mode_hint.setStyleSheet("font-size: 8.5pt;")
+        v.addWidget(mode_hint)
+        row(v, tr("Check video edges"), toggle("video_check"), tr("Turn it off if the mode changes for no reason"))
         row(v, tr("Play the next file automatically"), toggle("autoplay_next"))
         steps = [5, 10, 30]
         sg = Segmented([f"{n} " + tr("s") for n in steps], steps.index(s.get("seek_step")) if s.get("seek_step") in steps else 1)
@@ -746,13 +764,9 @@ class MainWindow(QWidget):
         self.osd = OsdWindow(self)
         self.engine.osdRequested.connect(self._show_osd)
 
-        wid = int(self.video.winId())
-        if IS_WIN:
-            self.engine.mp.set_hwnd(wid)
-        elif IS_MAC:
-            self.engine.mp.set_nsobject(wid)
-        else:
-            self.engine.mp.set_xwindow(wid)
+        self._attach_video()
+        self.engine.playerRecreated.connect(self._attach_video)
+        self.engine.grab_video = self._grab_video
         self.setMouseTracking(True)
 
         self.tracks_pop = TracksPopover(self)
@@ -801,6 +815,34 @@ class MainWindow(QWidget):
         if os.environ.get("VLCMODERN_SELFTEST"):
             QTimer.singleShot(int(os.environ.get("VLCMODERN_SELFTEST_DELAY", "8000")), self._selftest)
 
+    def _attach_video(self):
+        wid = int(self.video.winId())
+        if IS_WIN:
+            self.engine.mp.set_hwnd(wid)
+        elif IS_MAC:
+            self.engine.mp.set_nsobject(wid)
+        else:
+            self.engine.mp.set_xwindow(wid)
+
+    def _grab_video(self):
+        """The video area on the screen and where the picture is in it, for the edge check."""
+        v = self.video
+        if IS_MAC:   # macOS would ask for the screen recording permission
+            return None, None
+        if not v.isVisible() or self.isMinimized():
+            return None, None
+        top_left = v.mapToGlobal(QPoint(0, 0))
+        scr = QGuiApplication.screenAt(top_left) or QGuiApplication.primaryScreen()
+        g = scr.geometry()
+        dpr = scr.devicePixelRatio()
+        img = scr.grabWindow(0, top_left.x() - g.x(), top_left.y() - g.y(), v.width(), v.height()).toImage()
+        try:
+            vw, vh = self.engine.mp.video_get_size(0) or (0, 0)
+        except Exception:
+            vw = vh = 0
+        return img, videocheck.picture_rect(img.width() or round(v.width() * dpr),
+                                            img.height() or round(v.height() * dpr), vw, vh)
+
     # ── self-test for GitHub Actions builds (Linux/macOS) ──────────────
     def _selftest(self):
         e = self.engine
@@ -822,6 +864,8 @@ class MainWindow(QWidget):
         self._st["mix_active"] = e.active_audio()
         self._st["companions_playing"] = [str(c["mp"].get_state()) for c in e._comps]
         self._st["time_ms_after"] = e.mp.get_time()
+        self._st["video_mode"] = e.video_mode()[0]
+        self._st["edge_check"] = e.last_edge_check
         try:
             QGuiApplication.primaryScreen().grabWindow(0).save(out + ".png")
         except Exception as ex:

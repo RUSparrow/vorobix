@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': '无法检查新版本',
     'Check now': '立即检查',
     'latest version': '最新版本',
+    "Software decoding": "软件解码",
+    "Video mode": "视频模式",
+    "Pick again": "重新选择",
+    "Now: {m}": "当前：{m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "如果视频边缘出现蓝色条纹，播放器会自动换用其他模式",
+    "Check video edges": "检查视频边缘",
+    "Turn it off if the mode changes for no reason": "如果模式无故改变，请关闭此项",
+    "Coloured stripes at the edges. Switching to: {m}": "边缘有彩色条纹，正在切换到：{m}",
 }

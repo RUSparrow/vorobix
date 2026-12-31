@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': 'Yeni sürüm denetlenemedi',
     'Check now': 'Denetle',
     'latest version': 'en son sürüm',
+    "Software decoding": "Yazılımla kod çözme",
+    "Video mode": "Video modu",
+    "Pick again": "Yeniden seç",
+    "Now: {m}": "Şu an: {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "Videonun kenarlarında mavi şeritler çıkarsa oynatıcı kendisi başka bir mod seçer",
+    "Check video edges": "Video kenarlarını denetle",
+    "Turn it off if the mode changes for no reason": "Mod sebepsiz değişiyorsa kapatın",
+    "Coloured stripes at the edges. Switching to: {m}": "Kenarlarda renkli şeritler var. Geçilen mod: {m}",
 }

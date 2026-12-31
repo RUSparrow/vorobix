@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': 'Tidak dapat memeriksa versi baru',
     'Check now': 'Periksa',
     'latest version': 'versi terbaru',
+    "Software decoding": "Dekode perangkat lunak",
+    "Video mode": "Mode video",
+    "Pick again": "Pilih ulang",
+    "Now: {m}": "Sekarang: {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "Jika muncul garis biru di tepi video, pemutar memilih mode lain sendiri",
+    "Check video edges": "Periksa tepi video",
+    "Turn it off if the mode changes for no reason": "Matikan jika mode berubah tanpa alasan",
+    "Coloured stripes at the edges. Switching to: {m}": "Ada garis berwarna di tepi. Beralih ke: {m}",
 }

@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, Signal
+from PySide6.QtGui import QImage
 
 from i18n import tr
 
@@ -46,6 +47,8 @@ def _use_bundled_vlc():
 
 _use_bundled_vlc()
 import vlc  # noqa: E402
+
+import videocheck  # noqa: E402
 
 VIDEO_EXT = {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".mpg", ".mpeg", ".ts",
              ".m2ts", ".mts", ".3gp", ".ogv", ".vob", ".divx", ".rm", ".rmvb", ".asf", ".f4v"}
@@ -101,6 +104,8 @@ class Store:
         "mix_audio": False,   # play all audio tracks of a file at once
         "fit_window": True,   # fit the window to the shape of the video
         "check_updates": True,   # quietly check GitHub for a new version (updater.py)
+        "video_check": True,  # look at the edges of the picture and change the video mode if needed
+        "video_mode": "",     # chosen mode from videocheck.modes(); "" is the best one
     }
 
     def __init__(self):
@@ -159,25 +164,24 @@ class Engine(QObject):
     recentChanged = Signal()
     error = Signal(str)
     osdRequested = Signal(str, int)
+    playerRecreated = Signal()     # new MediaPlayer: the window must attach itself again
+    videoModeChanged = Signal(str)
 
     def __init__(self, store: Store):
         super().__init__()
         self.store = store
-        args = ["--no-video-title-show", "--quiet", "--no-snapshot-preview", "--no-osd",
-                f"--avcodec-hw={'any' if store.get('hw_decoding') else 'none'}",
-                f"--sub-text-scale={store.get('sub_scale')}"]
-        if not store.get("sub_autodetect"):
-            args.append("--no-sub-autodetect-file")
-        if os.environ.get("VLCMODERN_SELFTEST"):   # libVLC log for checking builds
-            args += ["--verbose=2", "--file-logging", f"--logfile={os.environ['VLCMODERN_SELFTEST']}.vlc.log"]
-        self.inst = vlc.Instance(args) or vlc.Instance(["--quiet"])
-        self.mp = self.inst.media_player_new()
-        self.mp.video_set_mouse_input(False)
-        self.mp.video_set_key_input(False)
-        em = self.mp.event_manager()
-        em.event_attach(vlc.EventType.MediaPlayerEndReached, lambda e: self._ev_end.emit())
-        em.event_attach(vlc.EventType.MediaPlayerPlaying, lambda e: self._ev_playing.emit())
-        em.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda e: self._ev_error.emit())
+        # Video mode (hardware/software decoding, Direct3D 11/9, OpenGL). Start with the saved one; if the
+        # picture has coloured stripes at the edges, _check_edges moves to the next mode and saves it.
+        self.grab_video = None     # main.py: () -> (QImage, QRect of the picture), the video area on the screen
+        self._snaps = 0            # snapshots being taken: the player must not be recreated meanwhile
+        self._snaps_lock = threading.Lock()
+        self.last_edge_check = None
+        self._quiet_resume = False
+        self._edge_hits = 0
+        self._edge_gave_up = False
+        self._checked_path = None
+        self.inst = self.mp = None
+        self._make_player()
         self._ev_end.connect(self._on_end)
         self._ev_playing.connect(self._on_playing)
         self._ev_error.connect(self._on_error)
@@ -205,6 +209,128 @@ class Engine(QObject):
         self._comps: list[dict] = []          # {"mp": MediaPlayer, "tid": track id}
         self._sync = QTimer(self, interval=250)
         self._sync.timeout.connect(self._sync_companions)
+
+    # ── player and video mode ─────────────────────────────────────────
+    def video_modes(self):
+        return videocheck.modes(self.store.get("hw_decoding"))
+
+    def video_mode(self):
+        ms = self.video_modes()
+        key = self.store.get("video_mode")
+        return next((m for m in ms if m[0] == key), ms[0])
+
+    def _make_player(self):
+        store = self.store
+        args = ["--no-video-title-show", "--quiet", "--no-snapshot-preview", "--no-osd",
+                f"--sub-text-scale={store.get('sub_scale')}"] + self.video_mode()[3]
+        if not store.get("sub_autodetect"):
+            args.append("--no-sub-autodetect-file")
+        if os.environ.get("VLCMODERN_SELFTEST"):   # libVLC log for checking builds
+            args += ["--verbose=2", "--file-logging", f"--logfile={os.environ['VLCMODERN_SELFTEST']}.vlc.log"]
+        if os.environ.get("VLCMODERN_VIDEO_ARGS"):  # for tests: extra libVLC arguments
+            args += os.environ["VLCMODERN_VIDEO_ARGS"].split()
+        self.inst = vlc.Instance(args) or vlc.Instance(["--quiet"])
+        self.mp = self.inst.media_player_new()
+        self.mp.video_set_mouse_input(False)
+        self.mp.video_set_key_input(False)
+        em = self.mp.event_manager()
+        em.event_attach(vlc.EventType.MediaPlayerEndReached, lambda e: self._ev_end.emit())
+        em.event_attach(vlc.EventType.MediaPlayerPlaying, lambda e: self._ev_playing.emit())
+        em.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda e: self._ev_error.emit())
+
+    def set_video_mode(self, key):
+        """Switch the video mode now: recreate libVLC and go on from the same place."""
+        self.store.set("video_mode", key)
+        self.videoModeChanged.emit(videocheck.label(self.video_mode()))
+        self._recreate()
+
+    def reset_video_mode(self):
+        """Pick the mode again from the best one (also after the decoding setting changes)."""
+        self._checked_path = None
+        self._edge_gave_up = False
+        self.set_video_mode("")
+
+    def _recreate(self):
+        if self._snaps:   # a snapshot is still running in its thread, wait for it
+            QTimer.singleShot(200, self._recreate)
+            return
+        path, idx = self.current(), self.index
+        t = self.mp.get_time() if path else -1
+        paused = self.mp.get_state() == vlc.State.Paused
+        if path:
+            self.save_progress()
+        self._stop_companions()
+        old_mp, old_inst = self.mp, self.inst
+        old_mp.stop()
+        old_mp.release()
+        self._make_player()
+        old_inst.release()
+        self.playerRecreated.emit()
+        if path:
+            self.play_index(idx)
+            self._resume_ms = max(0, t)
+            self._quiet_resume = True
+            if paused:
+                QTimer.singleShot(800, lambda: self.mp.get_state() == vlc.State.Playing and self.mp.pause())
+
+    def _schedule_edge_check(self):
+        path = self.current()
+        if not path or self._edge_gave_up or not self.store.get("video_check") or path == self._checked_path:
+            return
+        self._checked_path = path
+        self._edge_hits = 0
+        # Two checks at different moments: the stripe must be there both times, so that one blue
+        # frame (sky, a game menu) does not change the mode.
+        for ms in (2500, 6000):
+            QTimer.singleShot(ms, lambda p=path: self._check_edges(p))
+
+    def _check_edges(self, path):
+        if path != self.current() or not self.is_playing() or not self.mp.has_vout():
+            return
+        sides = set()
+        # 1) The video area on the screen: what the person sees, including faults of the video output.
+        if self.grab_video:
+            try:
+                img, rect = self.grab_video()
+                sides |= set(videocheck.edge_artifacts(img, rect))
+            except Exception:
+                pass
+        # 2) The whole decoded frame: spare rows left by the hardware decoder.
+        out = str(data_dir() / "edgecheck.png")
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+        self._snap_bg(out, 0)
+
+        def after(tries=0):
+            if not os.path.exists(out) and tries < 10:
+                QTimer.singleShot(300, lambda: after(tries + 1))
+                return
+            found = sides | set(videocheck.edge_artifacts(QImage(out)) if os.path.exists(out) else [])
+            self._edge_result(path, sorted(found))
+        QTimer.singleShot(300, after)
+
+    def _edge_result(self, path, sides):
+        self.last_edge_check = {"path": path, "mode": self.video_mode()[0], "sides": sides}
+        if not sides or path != self.current():
+            return
+        self._edge_hits += 1
+        if self._edge_hits < 2:
+            return
+        ms = self.video_modes()
+        i = ms.index(self.video_mode())
+        if i + 1 < len(ms):
+            nxt = ms[i + 1]
+            self.osd(tr("Coloured stripes at the edges. Switching to: {m}", m=videocheck.label(nxt)), 3500)
+            self._checked_path = None   # check the same file again in the new mode
+            self.set_video_mode(nxt[0])
+        else:
+            # Stripes in every mode: they are part of the video itself. Go back to the best mode
+            # and stop checking until the next start.
+            self._edge_gave_up = True
+            if self.video_mode() != ms[0]:
+                self.set_video_mode("")
 
     # ── queue ─────────────────────────────────────────────────────────
     def current(self):
@@ -565,11 +691,18 @@ class Engine(QObject):
 
     def _snap_bg(self, out, width):
         # A snapshot waits for a frame to be drawn; on the main thread this can freeze the window.
+        mp = self.mp
+        with self._snaps_lock:
+            self._snaps += 1
+
         def run():
             try:
-                self.mp.video_take_snapshot(0, out, width, 0)
+                mp.video_take_snapshot(0, out, width, 0)
             except Exception:
                 pass
+            finally:
+                with self._snaps_lock:
+                    self._snaps -= 1
         threading.Thread(target=run, daemon=True).start()
 
     def _thumb_tick(self):
@@ -611,10 +744,13 @@ class Engine(QObject):
             path = self.current()
             if self._resume_ms > 0:
                 self.mp.set_time(self._resume_ms)
-                from widgets import fmt_time
-                self.osd(tr("Resumed from {t}", t=fmt_time(self._resume_ms)), 2500)
+                if not self._quiet_resume:
+                    from widgets import fmt_time
+                    self.osd(tr("Resumed from {t}", t=fmt_time(self._resume_ms)), 2500)
+            self._quiet_resume = False
             if path and self.store.get("history"):
                 self._touch_recent(path, self._resume_ms, max(0, self.mp.get_length()))
+            self._schedule_edge_check()
             if self.mix:
                 # The track list appears after the Playing event, and from a slow drive seconds later.
                 # Try several times; _auto_mix does nothing if it already mixes.

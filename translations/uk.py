@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': 'Не вдалося перевірити, чи є нова версія',
     'Check now': 'Перевірити',
     'latest version': 'остання версія',
+    "Software decoding": "Програмне декодування",
+    "Video mode": "Режим виведення відео",
+    "Pick again": "Підібрати знову",
+    "Now: {m}": "Зараз: {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "Якщо по краях відео з’являться блакитні смуги, плеєр сам вибере інший режим",
+    "Check video edges": "Перевіряти краї відео",
+    "Turn it off if the mode changes for no reason": "Вимкніть, якщо режим змінюється без причини",
+    "Coloured stripes at the edges. Switching to: {m}": "Кольорові смуги по краях. Перемикаю: {m}",
 }

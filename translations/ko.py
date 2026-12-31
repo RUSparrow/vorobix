@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': '새 버전을 확인할 수 없습니다',
     'Check now': '지금 확인',
     'latest version': '최신 버전',
+    "Software decoding": "소프트웨어 디코딩",
+    "Video mode": "비디오 모드",
+    "Pick again": "다시 선택",
+    "Now: {m}": "현재: {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "영상 가장자리에 파란 줄이 나타나면 플레이어가 스스로 다른 모드를 선택합니다",
+    "Check video edges": "영상 가장자리 확인",
+    "Turn it off if the mode changes for no reason": "이유 없이 모드가 바뀌면 끄세요",
+    "Coloured stripes at the edges. Switching to: {m}": "가장자리에 색 줄이 있습니다. 전환: {m}",
 }

@@ -13,6 +13,7 @@ components are listed in THIRD-PARTY-NOTICES.md, and each release also attaches 
 |---|---|
 | main.py | window, title bar, centered controls, "Subtitles and audio" popover, settings, selftest mode |
 | engine.py | libVLC wrapper: queue, history/resume, several audio tracks at once (companion players), bundled-VLC lookup |
+| videocheck.py | list of video modes (decoding + output); finds coloured stripes at the picture's edges |
 | library.py | side library panel and home page |
 | widgets.py, theme.py | drawn widgets, palette, SVG icons |
 | i18n.py, translations/ | interface languages: tr("English text"), one file per language, system language by default |
@@ -45,6 +46,10 @@ Things that were hard to find:
 - Windows exit uses TerminateProcess. os._exit unloaded libVLC DLLs while its threads ran and crashed.
 - libVLC plays one audio ES per player. "All tracks together" runs extra players with :no-video and
   :audio-track-id=N, synced by median drift > 400 ms. Used for NVIDIA recordings (System sounds + Microphone).
+- Blue stripes at the edges on some laptops come from hardware decoding. Engine checks each file 2.5 s and 6 s after
+  start (screen area + decoded frame) and, if both checks find stripes, recreates libVLC with the next mode from
+  videocheck.modes(). So never keep a reference to engine.mp: it changes. The screen is not read on macOS (it would
+  ask for the screen recording permission). Tests: tests/test_videocheck.py.
 - Linux needs QT_QPA_PLATFORM=xcb (libVLC renders only into X11 windows). macOS opens files via QFileOpenEvent.
 - VLCMODERN_SELFTEST=<path.json> plays the given file, writes a JSON report, a screenshot and a libVLC log, then exits.
   CI uses it.

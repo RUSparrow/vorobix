@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': '新しいバージョンを確認できませんでした',
     'Check now': '今すぐ確認',
     'latest version': '最新バージョン',
+    "Software decoding": "ソフトウェアデコード",
+    "Video mode": "映像モード",
+    "Pick again": "選び直す",
+    "Now: {m}": "現在: {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "映像の端に青い帯が出ると、プレーヤーが自動で別のモードを選びます",
+    "Check video edges": "映像の端を確認する",
+    "Turn it off if the mode changes for no reason": "理由なくモードが変わる場合はオフにしてください",
+    "Coloured stripes at the edges. Switching to: {m}": "端に色の帯があります。切り替え先: {m}",
 }

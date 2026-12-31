@@ -186,4 +186,12 @@ T = {
     'Could not check for a new version': 'Impossible de vérifier s’il existe une nouvelle version',
     'Check now': 'Vérifier',
     'latest version': 'dernière version',
+    "Software decoding": "Décodage logiciel",
+    "Video mode": "Mode vidéo",
+    "Pick again": "Choisir à nouveau",
+    "Now: {m}": "Actuel : {m}",
+    "If blue stripes appear at the edges of the video, the player picks another mode by itself": "Si des bandes bleues apparaissent sur les bords de la vidéo, le lecteur choisit un autre mode",
+    "Check video edges": "Vérifier les bords de la vidéo",
+    "Turn it off if the mode changes for no reason": "Désactivez si le mode change sans raison",
+    "Coloured stripes at the edges. Switching to: {m}": "Bandes colorées sur les bords. Passage à : {m}",
 }
