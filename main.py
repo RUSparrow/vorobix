@@ -84,7 +84,11 @@ class TitleBar(QWidget):
         self.side = IconButton("sidebar", tr("Library") + " (Ctrl+L)", 30, 18)
         self.side.setCheckable(True)
         self.side.clicked.connect(win.toggle_library)
-        for w in (self.logo, self.more, self.side):
+        # The version and "is it the latest one": a button, because on some laptops F1 is a system key
+        from updater import current_version
+        self.about = IconButton("info", f"{APP} {current_version()} (Ctrl+I)", 30, 18)
+        self.about.clicked.connect(win.show_about)
+        for w in (self.logo, self.more, self.side, self.about):
             lay.addWidget(w)
         sep = QWidget()
         sep.setFixedSize(1, 18)
@@ -1029,7 +1033,7 @@ class MainWindow(QWidget):
         self.a_snap = A(tr("Snapshot"), "camera", "Shift+S", self.snapshot)
         self.a_sub = A(tr("Add subtitles"), "subtitles", "", self.add_subtitle)
         self.a_set = A(tr("Settings"), "settings", "Ctrl+P", self.open_settings)
-        self.a_about = A(tr("About"), "info", "Shift+F1", lambda: AboutDialog(self).exec())
+        self.a_about = A(tr("About"), "info", "Ctrl+I", self.show_about)
         self.a_quit = A(tr("Quit"), "close", "Ctrl+Q", self.close)
         A(tr("Library"), "sidebar", "Ctrl+L", self.toggle_library)
         A(tr("Stop"), "close", "S", self.engine.stop)
@@ -1054,6 +1058,9 @@ class MainWindow(QWidget):
             sc = QShortcut(QKeySequence(k), self)
             sc.setContext(Qt.WindowShortcut)
             sc.activated.connect(fn)
+
+    def show_about(self):
+        AboutDialog(self).exec()
 
     def _menu(self):
         m = styled_menu(self)

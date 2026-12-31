@@ -2,16 +2,17 @@
 
 | System | File |
 |---|---|
-| Windows 10/11 | `Vorobix-Setup-1.5.1.exe`: open it, click **Next**, then **Finish** |
+| Windows 10/11 | `Vorobix-Setup-1.5.2.exe`: open it, click **Next**, then **Finish** |
 | Linux (x86_64) | `Vorobix-x86_64.AppImage`: allow running it as a program, then open it |
 | macOS Apple Silicon (M1–M4) | `Vorobix-macOS-arm64.dmg`: drag it to Applications; the first time, right-click → **Open** |
 | macOS Intel | `Vorobix-macOS-intel.dmg` |
 | Android 8+ | `Vorobix-Android.apk`: open it on the phone and allow installing |
 
 **What's new**
-- The app shows its version and says if it is the latest one: on a computer in the About window (Shift+F1), on Android on the home screen.
+- On a computer, a new round **i** button at the top left shows the version and says if it is the latest one. The keyboard shortcut is now Ctrl+I: on some laptops F1 puts the computer to sleep.
 
 **New since 1.4.3**
+- Android shows its version on the home screen.
 - Windows: a new installer, made with the well-known Inno Setup. The old one was home-made, and antivirus programs often distrust such installers.
 - Windows: the program no longer uses hidden system commands to make shortcuts, update or uninstall itself.
 - Windows: parts of VLC and Qt that the player never used are gone.
