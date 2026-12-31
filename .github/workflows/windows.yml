@@ -310,7 +310,7 @@ jobs:
         if: always()
         with:
           name: windows
-          retention-days: 14
+          retention-days: 1
           path: |
             out/*.exe
             installer-window.png
