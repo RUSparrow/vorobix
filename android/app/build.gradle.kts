@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.rusparrow.vlcmodern"
         minSdk = 26
         targetSdk = 35
-        versionCode = 130
-        versionName = "1.3.0"
+        versionCode = 152
+        versionName = "1.5.2"
     }
 
     signingConfigs {

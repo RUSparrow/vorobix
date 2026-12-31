@@ -91,6 +91,7 @@ ICONS = {
     "home": '<path d="M4 10.5L12 4l8 6.5V19c0 .6-.4 1-1 1H5c-.6 0-1-.4-1-1z"/><path d="M10 20v-5.5h4V20"/>',
     "sliders": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     "brush": '<path d="M14.5 4.5l5 5-7.5 7.5-5-5z"/><path d="M7 12c-2 0-3 1.5-3 3.5 0 1.5-.5 2.5-1 3 2.5.5 6 0 6.5-3.5"/>',
+    "update": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8.5M8.3 12.6L12 16.3l3.7-3.7"/>',
     # Sparrow: an orange bird whose wing is a white "play" triangle (same shape in install.py and Android).
     "logo": (
         '<path d="M17.78 11.91A7 5 -20 1 0 4.62 16.69A7 5 -20 1 0 17.78 11.91z'

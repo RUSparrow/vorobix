@@ -3,7 +3,7 @@
 The Vorobix code (`*.py` files, `Vorobix.bat`) is released under the
 **GNU GPL version 3 or (at your choice) any later version**. See [LICENSE](LICENSE).
 
-The `Vorobix Setup.exe` installer contains the third-party components listed below,
+The Windows installer (`Vorobix-Setup-….exe`) contains the third-party components listed below,
 **unchanged**. Each of them is a separate DLL/module and can be replaced with
 your own build of the same version.
 
@@ -15,8 +15,7 @@ your own build of the same version.
 | python-vlc | 3.0.21203 | LGPL-2.1+ | https://pypi.org/project/python-vlc/3.0.21203/ |
 | Python | 3.12.10 | PSF License 2.0 | https://www.python.org/downloads/release/python-31210/ |
 | PyInstaller (bootloader) | 6.22.3 | GPL-2.0 with the bootloader exception | https://github.com/pyinstaller/pyinstaller/tree/v6.22.3/bootloader |
-| Tcl/Tk (installer window) | 8.6 | Tcl/Tk License (BSD-style) | https://www.tcl-lang.org/software/tcltk/ |
-| Mesa llvmpipe (`opengl32sw.dll`, comes with Qt) | — | MIT | https://www.mesa3d.org/ |
+| Inno Setup (installer and uninstaller) | 6.7.1 | Inno Setup License | https://github.com/jrsoftware/issrc/tree/is-6_7_1 |
 | Microsoft Visual C++ Runtime (`MSVCP140*.dll`, `VCRUNTIME140*.dll`) | 14.x | Microsoft Visual C++ Redistributable | — (Microsoft redistributable libraries) |
 
 ## About VLC

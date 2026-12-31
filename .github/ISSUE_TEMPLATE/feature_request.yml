@@ -1,0 +1,22 @@
+name: Idea
+description: Suggest something new or better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe what is missing or not convenient now.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: You can drop a picture or an example from another player here.
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where do you need it?
+      multiple: true
+      options: [Windows, Linux, macOS, Android]

@@ -1,11 +1,11 @@
-"""Shortcuts, "Open with" and the "Installed apps" entry for Vorobix.
+""""Open with" entries (and, when run from source, shortcuts) for Vorobix.
 
 From source:
     .venv\\Scripts\\python.exe install.py              - register (can be repeated after moving the folder)
     .venv\\Scripts\\python.exe install.py --uninstall  - remove shortcuts and registry entries
 
-In the built version "Vorobix.exe --register" and "Vorobix.exe --uninstall" do the same
-(the installer and "Uninstall" in Windows Settings call them).
+In the built version the installer (packaging/windows/vorobix.iss) makes the shortcuts, the "Installed apps" entry
+and the uninstaller. It calls "Vorobix.exe --register" and "Vorobix.exe --unregister" for the rest.
 
 Everything is written for the current user only (HKCU), no admin rights needed.
 Default apps are not changed: the player just appears in the "Open with" list.
@@ -14,7 +14,6 @@ import ctypes
 import math
 import os
 import struct
-import subprocess
 import sys
 
 try:
@@ -32,8 +31,9 @@ ICO = HERE / "assets" / "vorobix.ico"
 APP_EXE = "Vorobix.Player"          # key in HKCU\Software\Classes\Applications
 PROGID = "Vorobix.Media"
 NAME = "Vorobix"
-VERSION = "1.3.0"
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vorobix"
+VERSION = "1.5.2"
+# "Installed apps" entry written by our own installer up to 1.4.3; Inno Setup has its own (Vorobix_is1)
+OLD_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vorobix"
 # The program used to be called "VLC Modern": these entries and shortcuts are removed when Vorobix is installed.
 LEGACY_NAME = "VLC Modern"
 LEGACY_KEYS = (r"Software\Classes\VLCModern.Media", r"Software\Classes\Applications\VLCModern.Player",
@@ -200,22 +200,34 @@ def _launch_target():
 
 
 def make_shortcut(lnk: Path):
+    """Writes a .lnk file through the Windows shell (IShellLinkW, IPersistFile)."""
+    from ctypes import wintypes
     target, args, _, icon = _launch_target()
     lnk.parent.mkdir(parents=True, exist_ok=True)
-    ps = (
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
-        "$s.TargetPath=$env:TGT;$s.Arguments=$env:ARG;"
-        "$s.WorkingDirectory=$env:WD;$s.IconLocation=$env:ICO+',0';"
-        "$s.Description=$env:DESC;$s.Save()"
-    )
-    env = dict(os.environ, LNK=str(lnk), TGT=str(target), ARG=args, WD=str(HERE), ICO=str(icon),
-               DESC=tr("A modern media player on the VLC engine"))
-    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                   env=env, check=True, creationflags=0x08000000)
+    ole32 = ctypes.OleDLL("ole32")
 
+    def guid(text):
+        g = (ctypes.c_byte * 16)()
+        ole32.CLSIDFromString(ctypes.c_wchar_p(text), g)
+        return g
 
-def folder_size_kb(folder: Path) -> int:
-    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) // 1024
+    def call(obj, index, types, *values):
+        table = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *types)(table[index])(obj, *values)
+
+    text = (wintypes.LPCWSTR,)
+    ole32.CoInitialize(None)
+    link, file = ctypes.c_void_p(), ctypes.c_void_p()
+    ole32.CoCreateInstance(guid("{00021401-0000-0000-C000-000000000046}"), None, 1,
+                           guid("{000214F9-0000-0000-C000-000000000046}"), ctypes.byref(link))
+    call(link, 20, text, str(target))                          # SetPath
+    call(link, 11, text, args)                                 # SetArguments
+    call(link, 9, text, str(HERE))                             # SetWorkingDirectory
+    call(link, 17, (wintypes.LPCWSTR, ctypes.c_int), str(icon), 0)   # SetIconLocation
+    call(link, 7, text, tr("A modern media player on the VLC engine"))   # SetDescription
+    persist_file = guid("{0000010B-0000-0000-C000-000000000046}")
+    call(link, 0, (ctypes.c_void_p, ctypes.c_void_p), ctypes.addressof(persist_file), ctypes.addressof(file))   # QueryInterface
+    call(file, 6, (wintypes.LPCWSTR, wintypes.BOOL), str(lnk), True)   # Save
 
 
 def remove_legacy():
@@ -266,53 +278,31 @@ def install(desktop_shortcut=True):
     set_value(d, "Icon", icon)
     set_value(d + r"\command", "", cmd)
 
-    # Shortcuts: Start menu always, desktop if wanted
-    make_shortcut(start_menu_path())
-    if desktop_shortcut:
-        make_shortcut(shortcut_path())
-    elif shortcut_path().exists():
-        shortcut_path().unlink()
-
-    # "Installed apps" in Windows Settings: only for the built version
     if FROZEN:
-        set_value(UNINSTALL_KEY, "DisplayName", NAME)
-        set_value(UNINSTALL_KEY, "DisplayVersion", VERSION)
-        set_value(UNINSTALL_KEY, "Publisher", NAME)
-        set_value(UNINSTALL_KEY, "DisplayIcon", f"{EXE},0")
-        set_value(UNINSTALL_KEY, "InstallLocation", str(HERE))
-        set_value(UNINSTALL_KEY, "UninstallString", f'"{EXE}" --uninstall')
-        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_WRITE) as k:
-            winreg.SetValueEx(k, "EstimatedSize", 0, winreg.REG_DWORD, folder_size_kb(HERE))
-            winreg.SetValueEx(k, "NoModify", 0, winreg.REG_DWORD, 1)
-            winreg.SetValueEx(k, "NoRepair", 0, winreg.REG_DWORD, 1)
+        delete_tree(OLD_UNINSTALL_KEY)
+    else:   # shortcuts: Start menu always, desktop if wanted
+        make_shortcut(start_menu_path())
+        if desktop_shortcut:
+            make_shortcut(shortcut_path())
+        elif shortcut_path().exists():
+            shortcut_path().unlink()
     notify_shell()
-    print(f"Done: shortcuts and \"Open with\" for {len(EXTS)} file types.")
+    print(f"Done: \"Open with\" for {len(EXTS)} file types.")
 
 
 def uninstall():
-    for lnk in (shortcut_path(), start_menu_path()):
-        if lnk.exists():
-            lnk.unlink()
+    if not FROZEN:   # in the built version the uninstaller removes its own shortcuts
+        for lnk in (shortcut_path(), start_menu_path()):
+            if lnk.exists():
+                lnk.unlink()
     for ext in EXTS:
         delete_value(rf"{CLASSES}\{ext}\OpenWithProgids", PROGID)
     delete_tree(rf"{CLASSES}\{PROGID}")
     delete_tree(rf"{CLASSES}\Applications\{APP_EXE}")
     delete_tree(rf"{CLASSES}\Directory\shell\Vorobix.Play")
-    delete_tree(UNINSTALL_KEY)
+    delete_tree(OLD_UNINSTALL_KEY)
     notify_shell()
-    print("Shortcuts and registry entries removed.")
-
-
-def remove_folder_after_exit():
-    """Deletes the program folder once this process ends (a running exe cannot be deleted)."""
-    script = (
-        f"$p=Get-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; if($p){{$p.WaitForExit(20000)}};"
-        "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:TARGET_DIR) } | Stop-Process -Force;"
-        "Start-Sleep -Milliseconds 700; Remove-Item -LiteralPath $env:TARGET_DIR -Recurse -Force"
-    )
-    subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
-                     env=dict(os.environ, TARGET_DIR=str(HERE)), cwd=os.environ.get("TEMP", "C:\\"),
-                     creationflags=0x08000000)  # CREATE_NO_WINDOW
+    print("Registry entries removed.")
 
 
 if __name__ == "__main__":

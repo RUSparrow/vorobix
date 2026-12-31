@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
         }
         val recent = remember(reload) { MediaRepo.recent(this) }
         var folder by remember { mutableStateOf<String?>(null) }
+        var latest by remember { mutableStateOf(false) }
         val folders = remember(videos) { videos.groupingBy { it.folder }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
         val shown = if (folder == null) videos else videos.filter { it.folder == folder }
 
@@ -108,8 +109,10 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(getString(R.string.what_to_watch), color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Vorobix", color = C.Muted, fontSize = 13.sp)
+                        VersionLine(latest)
                     }
+                    Spacer(Modifier.weight(1f))
+                    UpdateBadge { latest = it }
                 }
                 Button(onClick = { open.launch(arrayOf("video/*", "audio/*")) },
                     colors = ButtonDefaults.buttonColors(containerColor = C.Accent, contentColor = C.OnAccent),

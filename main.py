@@ -84,7 +84,11 @@ class TitleBar(QWidget):
         self.side = IconButton("sidebar", tr("Library") + " (Ctrl+L)", 30, 18)
         self.side.setCheckable(True)
         self.side.clicked.connect(win.toggle_library)
-        for w in (self.logo, self.more, self.side):
+        # The version and "is it the latest one": a button, because on some laptops F1 is a system key
+        from updater import current_version
+        self.about = IconButton("info", f"{APP} {current_version()} (Ctrl+I)", 30, 18)
+        self.about.clicked.connect(win.show_about)
+        for w in (self.logo, self.more, self.side, self.about):
             lay.addWidget(w)
         sep = QWidget()
         sep.setFixedSize(1, 18)
@@ -110,6 +114,7 @@ class TitleBar(QWidget):
         self.btn_close.clicked.connect(win.close)
         for b in (self.btn_min, self.btn_max, self.btn_fs, self.btn_close):
             lay.addWidget(b)
+        self.buttons_at = lay.indexOf(self.btn_min)   # the update badge goes right before them
         self.title = QLabel("", self)
         self.title.setObjectName("title")
         self.title.setAlignment(Qt.AlignCenter)
@@ -555,6 +560,9 @@ class SettingsDialog(FramelessDialog):
         clr = QPushButton(tr("Clear"))
         clr.clicked.connect(lambda: (win.engine.clear_history(), clr.setText(tr("Cleared"))))
         row(v, tr("History and thumbnails"), clr)
+        upd = Toggle(s.get("check_updates"))
+        upd.toggled.connect(win.updater.set_enabled)
+        row(v, tr("Check for updates"), upd, tr("When a new version is out, a badge shows in the corner"))
         v.addStretch(1)
 
         v = page(tr("Playback").upper())
@@ -640,15 +648,61 @@ class AboutDialog(FramelessDialog):
         h.addWidget(logo)
         h.addSpacing(12)
         import vlc
-        t = QLabel(f"<b style='font-size:13pt'>{APP}</b><br>"
+        from updater import current_version
+        t = QLabel(f"<b style='font-size:13pt'>{APP} {current_version()}</b><br>"
                    f"<span style='color:{T.MUTED}'>{tr('A modern media player on the VLC engine')}<br>"
                    f"libVLC {vlc.libvlc_get_version().decode()}</span>")
         h.addWidget(t, 1)
         v.addLayout(h)
         v.addStretch(1)
+        # Is this the latest version? Checked when the window opens, or on a click if the automatic check is off.
+        self.win = win
+        self.up = win.updater
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.action = QPushButton()
+        self.action.clicked.connect(self._act)
         ok = QPushButton(tr("Close"))
         ok.clicked.connect(self.accept)
-        v.addWidget(ok, 0, Qt.AlignRight)
+        row = QHBoxLayout()
+        row.addWidget(self.status, 1)
+        row.addSpacing(12)
+        row.addWidget(self.action)
+        row.addWidget(ok)
+        v.addLayout(row)
+        self.up.checked.connect(self._show)
+        self.finished.connect(lambda _: self.up.checked.disconnect(self._show))
+        if self.up.info:
+            self._show("newer")
+        elif win.store.get("check_updates"):
+            self._check()
+        else:
+            self._show("off")
+
+    def _check(self):
+        self._show("checking")
+        self.up.check(asked=True)
+
+    def _show(self, state):
+        self.state = state
+        self.status.setText({
+            "checking": tr("Checking for a new version…"),
+            "latest": tr("This is the latest version"),
+            "failed": tr("Could not check for a new version"),
+            "newer": tr("Vorobix {v} is out", v=(self.up.info or {}).get("version", "")),
+        }.get(state, ""))
+        self.action.setVisible(state in ("newer", "failed", "off"))
+        self.action.setText({"newer": tr("Update"), "failed": tr("Try again")}.get(state, tr("Check now")))
+        self.action.setObjectName("accent" if state == "newer" else "")
+        self.action.style().unpolish(self.action)
+        self.action.style().polish(self.action)
+
+    def _act(self):
+        if self.state != "newer":
+            self._check()
+            return
+        self.accept()
+        self.win.update_pop.show_info(self.win.update_badge)
 
 
 # ── Main window ─────────────────────────────────────────────────────────
@@ -724,6 +778,8 @@ class MainWindow(QWidget):
         self.video.doubleClicked.connect(self.toggle_fullscreen)
 
         self._build_actions()
+        import updater
+        updater.attach(self, self.titlebar.layout(), self.titlebar.buttons_at)
 
         self._fit_key = None
         self.timer = QTimer(self, interval=200)
@@ -977,7 +1033,7 @@ class MainWindow(QWidget):
         self.a_snap = A(tr("Snapshot"), "camera", "Shift+S", self.snapshot)
         self.a_sub = A(tr("Add subtitles"), "subtitles", "", self.add_subtitle)
         self.a_set = A(tr("Settings"), "settings", "Ctrl+P", self.open_settings)
-        self.a_about = A(tr("About"), "info", "Shift+F1", lambda: AboutDialog(self).exec())
+        self.a_about = A(tr("About"), "info", "Ctrl+I", self.show_about)
         self.a_quit = A(tr("Quit"), "close", "Ctrl+Q", self.close)
         A(tr("Library"), "sidebar", "Ctrl+L", self.toggle_library)
         A(tr("Stop"), "close", "S", self.engine.stop)
@@ -1002,6 +1058,9 @@ class MainWindow(QWidget):
             sc = QShortcut(QKeySequence(k), self)
             sc.setContext(Qt.WindowShortcut)
             sc.activated.connect(fn)
+
+    def show_about(self):
+        AboutDialog(self).exec()
 
     def _menu(self):
         m = styled_menu(self)
@@ -1434,36 +1493,19 @@ def linux_integrate():
         pass
 
 
-def setup_command(app) -> int:
-    """--register (called by the installer) and --uninstall ("Uninstall" in Windows Settings)."""
+def setup_command() -> int:
+    """--register and --unregister, called by the installer and the uninstaller (packaging/windows/vorobix.iss)."""
     import install
-    if "--register" in sys.argv:
-        install.install(desktop_shortcut="--no-desktop" not in sys.argv)
-        # Warm-up: the first engine start after install is slow (Windows scans the new files).
-        # Let it happen now, under the installer's progress bar, not when the person opens a video.
-        try:
-            Engine(Store())
-        except Exception:
-            pass
+    if "--unregister" in sys.argv:
+        install.uninstall()
         return 0
-    quiet = "--quiet" in sys.argv
-    if not quiet:
-        box = QMessageBox(QMessageBox.Question, tr("Uninstall Vorobix"),
-                          tr("Remove Vorobix from this computer?") + "\n\n" +
-                          tr("Your watch history and settings are kept in case you install it again."),
-                          QMessageBox.Yes | QMessageBox.No)
-        box.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
-        box.button(QMessageBox.Yes).setText(tr("Uninstall"))
-        box.button(QMessageBox.No).setText(tr("Cancel"))
-        if box.exec() != QMessageBox.Yes:
-            return 1
-    install.uninstall()
-    if install.FROZEN:
-        install.remove_folder_after_exit()
-    if not quiet:
-        done = QMessageBox(QMessageBox.Information, tr("Uninstall Vorobix"), tr("Vorobix has been removed."), QMessageBox.Ok)
-        done.setWindowIcon(T.qicon("logo", T.ACCENT, 64))
-        done.exec()
+    install.install()
+    # Warm-up: the first engine start after install is slow (Windows scans the new files).
+    # Let it happen now, under the installer's progress bar, not when the person opens a video.
+    try:
+        Engine(Store())
+    except Exception:
+        pass
     return 0
 
 
@@ -1495,8 +1537,10 @@ def main():
     app.setPalette(pal)
     chevron = T.write_asset_icons(data_dir() / "assets")
     app.setStyleSheet(T.stylesheet(chevron))
-    if IS_WIN and ("--register" in sys.argv or "--uninstall" in sys.argv):
-        os._exit(setup_command(app))
+    if IS_WIN and ("--register" in sys.argv or "--unregister" in sys.argv):
+        os._exit(setup_command())
+    if IS_WIN:   # the uninstaller looks for it to know that the player is open; Windows frees it when we exit
+        ctypes.windll.kernel32.CreateMutexW(None, False, "Vorobix.Player.Running")
     if os.environ.get("APPIMAGE"):
         linux_integrate()
     files = [a for a in sys.argv[1:] if not a.startswith("-")]

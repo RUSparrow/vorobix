@@ -1,0 +1,4 @@
+# Exact versions for the Windows installer. Keep them in step with THIRD-PARTY-NOTICES.md.
+PySide6==6.12.0
+python-vlc==3.0.21203
+pyinstaller==6.22.3
