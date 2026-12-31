@@ -1,0 +1,23 @@
+name: Accessibility problem
+description: Something is hard or impossible to use with a keyboard, a screen reader, large text and so on
+labels: [accessibility]
+body:
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What is hard or impossible to do?
+      description: Known problems are listed in [ACCESSIBILITY.md](https://github.com/RUSparrow/vorobix/blob/main/ACCESSIBILITY.md).
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: What do you use?
+      description: For example a screen reader (NVDA, TalkBack, VoiceOver), only a keyboard, or large text.
+  - type: input
+    id: version
+    attributes:
+      label: Version of Vorobix and your system
+      placeholder: "1.5.2, Windows 11"
+    validations:
+      required: true

@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for the report. Please check first that you have the [latest version](https://github.com/RUSparrow/vorobix/releases/latest).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: Also say what you expected. You can drop a screenshot here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      placeholder: |
+        1. Open a video
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Vorobix
+      description: On a computer it is in the About window (Ctrl+I).
+      placeholder: "1.5.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, Linux, macOS (Apple M1 or newer), macOS (Intel), Android]
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version and device
+      placeholder: Windows 11 24H2, or Android 15 on Pixel 8
+  - type: textarea
+    id: file
+    attributes:
+      label: About the file
+      description: If only some files have the problem, what are they (mp4, mkv, HDR, several audio tracks)? Does the same file play in VLC?
